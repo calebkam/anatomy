@@ -1,0 +1,651 @@
+/* Take-apart kit for the brain.
+   Every structure is voxelised into one solid, each voxel is given to a printable piece,
+   pieces are trimmed so each can be pulled off without catching on the ones still in
+   place, magnet positions are found on the joints, and each piece is meshed with no more
+   than `maxColours` colours. No DOM: runs in a worker and in Node. */
+(function (root) {
+  'use strict';
+  const Core = root.Core || require('./core.js');
+
+  const LOBES = { 'Frontal lobe': 'frontal', 'Parietal lobe': 'parietal', 'Temporal lobe': 'temporal', 'Occipital lobe': 'occipital' };
+  const CORE_PAINT = {
+    'White matter and tracts': 'White matter', 'Basal ganglia': 'Deep grey matter', 'Thalamus and hypothalamus': 'Deep grey matter',
+    'Limbic lobe': 'Limbic lobe and insula', 'Insula': 'Limbic lobe and insula', 'Ventricles and CSF': 'Ventricles'
+  };
+  const PAINTS = {
+    'Frontal lobe': '#d9534f', 'Parietal lobe': '#e8c14a', 'Temporal lobe': '#4d9de0', 'Occipital lobe': '#5cb85c',
+    'Cerebellum': '#8e6bbf', 'Midbrain': '#e3a96b', 'Pons': '#c9804a', 'Medulla': '#8f4f2c',
+    'White matter': '#f1ead9', 'Deep grey matter': '#8a5a44', 'Limbic lobe and insula': '#d9a520', 'Ventricles': '#7ec8e3'
+  };
+
+  /* Which part of the kit a structure belongs to. `group` is its name in the brain colour scheme. */
+  function classify(name, group) {
+    if (LOBES[group]) return { unit: LOBES[group], paint: group };
+    if (group === 'Cerebellum') return { unit: 'cerebellum', paint: 'Cerebellum' };
+    if (group === 'Brainstem') {
+      // some sources only give "hindbrain": those voxels join whichever of pons or medulla is nearest
+      if (/hindbrain/i.test(name)) return { unit: 'hindbrain', paint: null };
+      if (/pon(s|tine)\b/i.test(name)) return { unit: 'pons', paint: 'Pons' };
+      if (/medulla|olive|pyramidal/i.test(name)) return { unit: 'medulla', paint: 'Medulla' };
+      return { unit: 'midbrain', paint: 'Midbrain' };
+    }
+    const paint = CORE_PAINT[group] || 'White matter';
+    // channels running through the brainstem belong to whatever surrounds them
+    if (/aqueduct|fourth ventricle|central canal/i.test(name)) return { unit: 'channel', paint };
+    // in the BodyParts3D set this gyrus reaches the outer surface, so it travels with the frontal lobe
+    if (/accessory short gyr/i.test(name)) return { unit: 'frontal', paint };
+    // the white matter under a lobe goes with that lobe; the great tracts stay in the core
+    if (paint === 'White matter' && !/callos|commissur|capsule|fornix|septum|stria|mammillothalamic|olfactory/i.test(name)) return { unit: 'white', paint };
+    return { unit: 'core', paint };
+  }
+
+  const DEFAULT_SPLIT = { halves: true, frontal: true, parietal: true, temporal: true, occipital: true, cerebellum: true, brainstem: true, pons: true, medulla: true };
+  const MIN_PIECE = 1500;   // mm3: smaller than this is not worth splitting off
+  const MIN_BIT = 3;        // mm3: stray shells below this are dropped
+
+  const DIRECTIONS = [];
+  for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if (x || y || z) DIRECTIONS.push([x, y, z]);
+  const unit = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
+
+  /* items: [{v (mm), f, unit, paint}]
+     opts: {split, voxel, offset, gap, maxColours, colours:{paint:hex}, magnet:{shape,dia,w,l,depth,clear,turn}, count, wall} */
+  function build(items, opts, progress) {
+    const split = Object.assign({}, DEFAULT_SPLIT, opts.split);
+    let clock = Date.now(), stage = '';
+    const timings = [];
+    const say = (x, text) => {
+      const label = text.startsWith('Meshing') ? 'Meshing' : text;
+      if (label !== stage) { if (stage) timings.push([stage, Date.now() - clock]); stage = label; clock = Date.now(); }
+      if (progress) progress(x, text);
+    };
+    const maxColours = opts.maxColours || 4, offset = Math.max(0, opts.offset === undefined ? 0.4 : opts.offset);
+    const gap = opts.gap === undefined ? 0.2 : opts.gap;
+    const notes = [];
+
+    /* ---------- grid ---------- */
+    const all = Core.bounds(items.map(m => m.v));
+    let h = Math.max(0.3, opts.voxel || 0.7), nx, ny, nz;
+    for (;;) {
+      const pad = 2 * (offset + 4 * h);
+      [nx, ny, nz] = all.size.map(s => Math.ceil((s + pad) / h) + 1);
+      if (nx * ny * nz <= (opts.maxVoxels || 10e6)) break;
+      h *= 1.08;
+    }
+    const origin = all.lo.map((x, a) => x - offset - 4 * h + h * [0.01371, 0.00917, 0.00533][a]);
+    const N = nx * ny * nz, dims = [nx, ny, nz], step = [1, nx, nx * ny];
+    const band = offset + 1.8 * h;
+    const midX = (all.lo[0] + all.hi[0]) / 2;
+    const F = new Float32Array(N).fill(band);          // signed distance to the whole model
+    const unitNames = ['', ...new Set(items.map(m => m.unit))], paintNames = ['', ...Object.keys(PAINTS)];
+    const U = new Uint8Array(N), C = new Uint8Array(N); // anatomical unit and paint of each voxel
+
+    items.forEach((m, n) => {
+      const b = Core.bounds([m.v]);
+      const from = b.lo.map((x, a) => Math.max(0, Math.floor((x - band - origin[a]) / h) - 1));
+      const to = b.hi.map((x, a) => Math.min(dims[a] - 1, Math.ceil((x + band - origin[a]) / h) + 1));
+      const [sx, sy, sz] = from.map((x, a) => to[a] - x + 1);
+      const D = new Float32Array(sx * sy * sz).fill(band * band), inside = new Uint8Array(D.length);
+      Core.rasterise([m], sx, sy, sz, h, from.map((x, a) => origin[a] + x * h), band, D, inside);
+      const u = unitNames.indexOf(m.unit), c = Math.max(0, paintNames.indexOf(m.paint));
+      for (let z = 0; z < sz; z++) for (let y = 0; y < sy; y++) {
+        let g = from[0] + (from[1] + y) * nx + (from[2] + z) * nx * ny, s = y * sx + z * sx * sy;
+        for (let x = 0; x < sx; x++, g++, s++) {
+          const d = (inside[s] ? -1 : 1) * Math.sqrt(D[s]) - offset;
+          if (d < F[g]) { F[g] = d; U[g] = u; C[g] = c; }
+        }
+      }
+      say(0.45 * (n + 1) / items.length, 'Reading structures');
+    });
+
+    const solid = new Uint8Array(N);
+    for (let i = 0; i < N; i++) solid[i] = F[i] < 0 ? 1 : 0;
+
+    /* fill enclosed voids so no piece is hollow */
+    {
+      const outside = new Uint8Array(N), queue = new Int32Array(N);
+      let head = 0, tail = 0;
+      outside[0] = 1; queue[tail++] = 0;
+      while (head < tail) {
+        const i = queue[head++], x = i % nx, y = Math.floor(i / nx) % ny, z = Math.floor(i / (nx * ny));
+        const visit = j => { if (!outside[j] && !solid[j]) { outside[j] = 1; queue[tail++] = j; } };
+        if (x > 0) visit(i - 1); if (x < nx - 1) visit(i + 1);
+        if (y > 0) visit(i - nx); if (y < ny - 1) visit(i + nx);
+        if (z > 0) visit(i - nx * ny); if (z < nz - 1) visit(i + nx * ny);
+      }
+      const voids = [];
+      for (let i = 0; i < N; i++) if (!solid[i] && !outside[i]) { voids.push(i); U[i] = 0; }
+      if (voids.length) {
+        for (const i of voids) { solid[i] = 1; F[i] = -h; }
+        spread(U, voids, i => { C[i] = C[nearestOf[i]]; });
+      }
+    }
+    var nearestOf; // filled by spread()
+    /* give every listed voxel (label 0) the label of the nearest labelled solid voxel */
+    function spread(label, list, after) {
+      nearestOf = nearestOf || new Int32Array(N);
+      let todo = list;
+      while (todo.length) {
+        const found = [], next = [];
+        for (const i of todo) {
+          let from = -1;
+          for (const s of step) {
+            if (solid[i - s] && label[i - s]) from = i - s; else if (solid[i + s] && label[i + s]) from = i + s;
+            if (from >= 0) break;
+          }
+          if (from >= 0) found.push(i, from); else next.push(i);
+        }
+        if (!found.length) break;
+        for (let k = 0; k < found.length; k += 2) {
+          label[found[k]] = label[found[k + 1]];
+          nearestOf[found[k]] = found[k + 1];
+          if (after) after(found[k]);
+        }
+        todo = next;
+      }
+    }
+
+    /* "hindbrain" voxels join whichever of pons, medulla or cerebellum is nearest */
+    {
+      const hind = unitNames.indexOf('hindbrain');
+      if (hind > 0) {
+        for (const name of ['pons', 'medulla']) if (!unitNames.includes(name)) unitNames.push(name);
+        const pons = unitNames.indexOf('pons'), medulla = unitNames.indexOf('medulla'), cerebellum = unitNames.indexOf('cerebellum');
+        const label = new Uint8Array(N), list = [];
+        let lowest = Infinity, highest = -Infinity, named = 0;
+        for (let i = 0; i < N; i++) if (solid[i]) {
+          if (U[i] === pons || U[i] === medulla) { label[i] = U[i]; named |= U[i] === pons ? 1 : 2; }
+          else if (U[i] === cerebellum) label[i] = U[i];
+          else if (U[i] === hind) { list.push(i); const z = Math.floor(i / (nx * ny)); lowest = Math.min(lowest, z); highest = Math.max(highest, z); }
+        }
+        // the named stem structures show where the brainstem runs; the front of it is away from the cerebellum
+        const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+        let stemY = 0, stemN = 0, backY = 0, backN = 0;
+        for (let i = 0; i < N; i++) if (label[i]) {
+          const x = i % nx, y = Math.floor(i / nx) % ny;
+          if (label[i] === cerebellum) { backY += y; backN++; continue; }
+          stemY += y; stemN++;
+          lo[0] = Math.min(lo[0], x); hi[0] = Math.max(hi[0], x); lo[1] = Math.min(lo[1], y); hi[1] = Math.max(hi[1], y);
+        }
+        if (named === 3 && backN) {
+          const front = Math.sign(stemY / stemN - backY / backN) || 1, mid = (lo[0] + hi[0]) / 2, half = 0.65 * (hi[0] - lo[0]);
+          const limit = stemY / stemN - front * 0.2 * (hi[1] - lo[1]);
+          const column = [], rest = [];
+          for (const i of list) {
+            const x = i % nx, y = Math.floor(i / nx) % ny;
+            (Math.abs(x - mid) <= half && (y - limit) * front > 0 ? column : rest).push(i);
+          }
+          const stem = Uint8Array.from(label, l => l === cerebellum ? 0 : l);
+          spread(stem, column.slice());
+          for (const i of column) label[i] = stem[i] || pons;
+          for (const i of rest) label[i] = cerebellum > 0 ? cerebellum : pons;
+        } else for (const i of list) label[i] = Math.floor(i / (nx * ny)) > (lowest + highest) / 2 ? pons : medulla;
+        for (const i of list) {
+          U[i] = label[i] || pons;
+          C[i] = paintNames.indexOf(U[i] === medulla ? 'Medulla' : U[i] === cerebellum ? 'Cerebellum' : 'Pons');
+        }
+      }
+    }
+
+    /* channels through the brainstem join whatever surrounds them */
+    {
+      const channel = unitNames.indexOf('channel');
+      if (channel > 0) {
+        const label = new Uint8Array(N), list = [];
+        for (let i = 0; i < N; i++) if (solid[i]) { if (U[i] === channel) list.push(i); else label[i] = U[i]; }
+        spread(label, list.slice());
+        for (const i of list) U[i] = label[i];
+      }
+    }
+
+    /* white matter joins whichever lobe or deep structure it is nearest */
+    {
+      const white = unitNames.indexOf('white');
+      if (white > 0) {
+        if (!unitNames.includes('core')) unitNames.push('core');
+        const core = unitNames.indexOf('core');
+        const isLobe = unitNames.map(n => Object.values(LOBES).includes(n));
+        const label = new Uint8Array(N), list = [];
+        for (let i = 0; i < N; i++) if (solid[i]) {
+          if (U[i] === white) list.push(i);
+          else label[i] = isLobe[U[i]] ? U[i] : core;
+        }
+        spread(label, list.slice());
+        for (const i of list) U[i] = label[i] || core;
+      }
+    }
+
+    /* ---------- pieces ---------- */
+    const pieces = [null];                       // {key, name, order}
+    const keyIndex = new Map();
+    function pieceFor(key, name, order) {
+      if (!keyIndex.has(key)) { keyIndex.set(key, pieces.length); pieces.push({ key, name, order }); }
+      return keyIndex.get(key);
+    }
+    const sideName = s => split.halves ? (s ? 'left' : 'right') : '';
+    const coreFor = s => pieceFor('core' + sideName(s), split.halves ? `${s ? 'Left' : 'Right'} hemisphere core` : 'Cerebrum core', s ? 91 : 90);
+    const stemName = split.pons || split.medulla ? 'Midbrain' : 'Brainstem';
+    function assign(unitName, left) {
+      if (['frontal', 'parietal', 'temporal', 'occipital'].includes(unitName)) {
+        if (!split[unitName]) return coreFor(left);
+        const order = 40 + ['frontal', 'parietal', 'temporal', 'occipital'].indexOf(unitName) * 2 + (left ? 1 : 0);
+        return pieceFor(unitName + (left ? 'L' : 'R'), `${left ? 'Left' : 'Right'} ${unitName} lobe`, order);
+      }
+      if (unitName === 'medulla' && split.brainstem && split.medulla) return pieceFor('medulla', 'Medulla', 20);
+      if (unitName === 'medulla') unitName = 'pons';
+      if (unitName === 'pons' && split.brainstem && split.pons) return pieceFor('pons', 'Pons', 22);
+      if (unitName === 'pons') unitName = 'midbrain';
+      if (unitName === 'midbrain' && split.brainstem) return pieceFor('midbrain', stemName, 30);
+      if (unitName === 'cerebellum') {
+        if (split.cerebellum) return pieceFor('cerebellum', 'Cerebellum', 10);
+        if (split.brainstem) return pieceFor('midbrain', stemName, 30);
+      }
+      return coreFor(left);
+    }
+    const P = new Uint8Array(N);
+    {
+      const cache = unitNames.map(() => [0, 0]);
+      for (let i = 0; i < N; i++) if (solid[i]) {
+        const left = origin[0] + (i % nx) * h > midX ? 1 : 0;   // +x is the subject's left
+        P[i] = cache[U[i]][left] || (cache[U[i]][left] = assign(unitNames[U[i]], left));
+      }
+    }
+
+    /* ---------- tidying: connected pieces, nothing too small ---------- */
+    const voxelMl = h * h * h;
+    const seen = new Int32Array(N);
+    let stamp = 0;
+    function components(id) {
+      stamp++;
+      const out = [];
+      for (let s = 0; s < N; s++) {
+        if (P[s] !== id || seen[s] === stamp) continue;
+        seen[s] = stamp;
+        const cells = [s], touch = new Map();
+        for (let k = 0; k < cells.length; k++) for (const d of step) for (const j of [cells[k] - d, cells[k] + d]) {
+          const q = P[j];
+          if (q === id) { if (seen[j] !== stamp) { seen[j] = stamp; cells.push(j); } }
+          else if (q) touch.set(q, (touch.get(q) || 0) + 1);
+        }
+        out.push({ cells, touch });
+      }
+      return out.sort((a, b) => b.cells.length - a.cells.length);
+    }
+    const biggest = touch => [...touch].sort((a, b) => b[1] - a[1]).map(x => x[0])[0];
+    function tidy() {
+      for (let id = 1; id < pieces.length; id++) {
+        components(id).forEach((c, n) => {
+          const to = biggest(c.touch);
+          if (n === 0) {
+            if (c.cells.length * voxelMl >= MIN_PIECE || !to) return;
+            notes.push(`${pieces[id].name} is too small to split off, so it stays with the ${pieces[to].name.toLowerCase()}.`);
+          }
+          if (to) for (const i of c.cells) P[i] = to;
+          else if (c.cells.length * voxelMl < MIN_PIECE / 10) for (const i of c.cells) { P[i] = 0; solid[i] = 0; F[i] = h; }
+        });
+      }
+    }
+    say(0.5, 'Dividing into pieces');
+    tidy();
+
+    /* ---------- make each piece removable ---------- */
+    const counts = () => {
+      const n = pieces.map(() => ({ size: 0, sum: [0, 0, 0], lo: dims.slice(), hi: [0, 0, 0] }));
+      for (let i = 0; i < N; i++) if (P[i]) {
+        const r = n[P[i]], c = [i % nx, Math.floor(i / nx) % ny, Math.floor(i / (nx * ny))];
+        r.size++;
+        for (let a = 0; a < 3; a++) { r.sum[a] += c[a]; if (c[a] < r.lo[a]) r.lo[a] = c[a]; if (c[a] > r.hi[a]) r.hi[a] = c[a]; }
+      }
+      return n;
+    };
+    const order = pieces.map((p, i) => i).slice(1).sort((a, b) => pieces[a].order - pieces[b].order);
+    const removed = new Uint8Array(pieces.length);
+    const blocker = new Uint8Array(N);
+    /* For direction d, mark which remaining piece lies somewhere ahead of each voxel. */
+    function sweep(id, d, lo, hi, apply) {
+      const from = lo.slice(), to = hi.slice();
+      const from_ = a => (d[a] < 0 ? 1 : from[a]), to_ = a => (d[a] > 0 ? dims[a] - 2 : to[a]);
+      const x0 = from_(0), x1 = to_(0), y0 = from_(1), y1 = to_(1), z0 = from_(2), z1 = to_(2);
+      const off = d[0] + d[1] * nx + d[2] * nx * ny;
+      let blocked = 0;
+      // visit voxels from the far end, so the one ahead is already known
+      for (let kz = 0; kz <= z1 - z0; kz++) {
+        const z = d[2] > 0 ? z1 - kz : z0 + kz;
+        for (let ky = 0; ky <= y1 - y0; ky++) {
+          const y = d[1] > 0 ? y1 - ky : y0 + ky;
+          for (let kx = 0; kx <= x1 - x0; kx++) {
+            const x = d[0] > 0 ? x1 - kx : x0 + kx;
+            const i = x + y * nx + z * nx * ny, j = i + off;
+            const ahead = x + d[0] >= x0 && x + d[0] <= x1 && y + d[1] >= y0 && y + d[1] <= y1 && z + d[2] >= z0 && z + d[2] <= z1;
+            const q = P[i];
+            let b = ahead ? blocker[j] : 0;
+            // the halves come apart first, so nothing on the other side is in the way
+            if (ahead && P[j] && P[j] !== id && !removed[P[j]] && !(sideOf[id] && sideOf[P[j]] && sideOf[id] !== sideOf[P[j]])) b = P[j];
+            blocker[i] = b;
+            if (q === id && b) {
+              blocked++;
+              if (apply) P[i] = b;   // the overhanging voxel stays behind, and blocks those behind it
+            }
+          }
+        }
+      }
+      return blocked;
+    }
+    const sideOf = pieces.map(p => !p || !split.halves ? '' : (/^Left /.test(p.name) ? 'L' : /^Right /.test(p.name) ? 'R' : ''));
+    const direction = new Map();
+    const tier = id => Math.floor(pieces[id].order / 10);
+    /* cheapest way to pull piece `id` off what is left */
+    function bestPull(id, me, info) {
+      const rest = [0, 0, 0];
+      let weight = 0;
+      info.forEach((r, q) => { if (q && q !== id && !removed[q] && !(sideOf[id] && sideOf[q] && sideOf[q] !== sideOf[id])) { weight += r.size; r.sum.forEach((x, a) => rest[a] += x); } });
+      if (!weight || !me.size) return null;
+      const away = unit(me.sum.map((x, a) => x / me.size - rest[a] / weight));
+      const tries = [];
+      for (const d of DIRECTIONS) {
+        const u = unit(d), align = u[0] * away[0] + u[1] * away[1] + u[2] * away[2];
+        if (align > -0.3) tries.push({ d, u, align });
+      }
+      let best = null;
+      removed[id] = 1;
+      for (const t of tries.sort((p, q) => q.align - p.align).slice(0, 14)) {
+        t.blocked = sweep(id, t.d, me.lo, me.hi, false);
+        t.score = t.blocked / me.size + 0.04 * (1 - t.align);
+        if (!best || t.score < best.score) best = t;
+      }
+      removed[id] = 0;
+      return best;
+    }
+    // the two cores come last and part along the flat midline, so they are never trimmed
+    let waiting = order.filter(id => !pieces[id].key.startsWith('core'));
+    const sequence = [];
+    const toDo = waiting.length;
+    while (waiting.length) {
+      say(0.55 + 0.25 * (1 - waiting.length / toDo), 'Checking that pieces pull apart');
+      const info = counts();
+      const level = Math.min(...waiting.map(tier));
+      let pick = null;
+      for (const id of waiting.filter(q => tier(q) === level)) {
+        const best = bestPull(id, info[id], info);
+        const score = best ? best.score : 0;
+        if (!pick || score < pick.score) pick = { id, best, score };
+      }
+      const { id, best } = pick, me = info[id];
+      waiting = waiting.filter(q => q !== id);
+      sequence.push(id);
+      removed[id] = 1;
+      if (!best) continue;
+      if (best.blocked > 0.45 * me.size) {
+        // too wrapped around its neighbours to come off in one piece
+        const touch = new Map();
+        for (let i = 0; i < N; i++) if (P[i] === id) for (const s of step) for (const j of [i - s, i + s]) if (P[j] && P[j] !== id) touch.set(P[j], (touch.get(P[j]) || 0) + 1);
+        const to = biggest(touch);
+        if (to) {
+          notes.push(`${pieces[id].name} wraps around its neighbours and cannot be pulled off, so it stays with the ${pieces[to].name.toLowerCase()}.`);
+          for (let i = 0; i < N; i++) if (P[i] === id) P[i] = to;
+          continue;
+        }
+      }
+      sweep(id, best.d, me.lo, me.hi, true);
+      direction.set(id, best.u);
+      pieces[id].trimmed = best.blocked / me.size;
+    }
+    // from here on, "order" is the order the pieces come off
+    order.splice(0, order.length, ...sequence, ...order.filter(id => !sequence.includes(id)));
+    tidy();
+
+    /* ---------- joints and magnets ---------- */
+    say(0.82, 'Finding magnet positions');
+    const isCore = id => pieces[id].key.startsWith('core');
+    const joints = new Map();   // "a:b" (a removed before b) -> interface points with directions a to b
+    const rank = new Map(order.map((id, n) => [id, n]));
+    for (let i = 0; i < N; i++) {
+      if (!P[i]) continue;
+      for (let a = 0; a < 3; a++) {
+        const j = i + step[a], p = P[i], q = P[j];
+        if (!q || q === p) continue;
+        // only the two cores hold the halves together
+        if (sideOf[p] && sideOf[q] && sideOf[p] !== sideOf[q] && !(isCore(p) && isCore(q))) continue;
+        const first = rank.get(p) < rank.get(q), key = first ? p + ':' + q : q + ':' + p;
+        let list = joints.get(key);
+        if (!list) joints.set(key, list = []);
+        const c = [i % nx, Math.floor(i / nx) % ny, Math.floor(i / (nx * ny))].map((x, k) => origin[k] + (x + (k === a ? 0.5 : 0)) * h);
+        const dir = [0, 0, 0];
+        dir[a] = first ? 1 : -1;
+        list.push([c[0], c[1], c[2], dir[0], dir[1], dir[2]]);
+      }
+    }
+    const spec = Object.assign({ shape: 'round', dia: 6, w: 10, l: 5, depth: 2, clear: 0.2, turn: 0 }, opts.magnet);
+    const wall = opts.wall === undefined ? 1.2 : opts.wall, count = opts.count === undefined ? 2 : opts.count;
+    const radius = spec.shape === 'block' ? Math.hypot(spec.w + spec.clear, spec.l + spec.clear) / 2 : (spec.dia + spec.clear) / 2;
+    const depth = spec.depth + spec.clear;
+    const pieceAt = p => {
+      const c = p.map((x, a) => Math.round((x - origin[a]) / h));
+      return c.every((x, a) => x >= 0 && x < dims[a]) ? P[c[0] + c[1] * nx + c[2] * nx * ny] : 0;
+    };
+    function magnetsOn(list, A, B, strict) {
+      // bucket the interface so neighbourhoods are quick to gather
+      const reach = radius + wall, size = Math.max(reach, 2), grid = new Map();
+      const keyOf = (x, y, z) => Math.floor(x / size) + ',' + Math.floor(y / size) + ',' + Math.floor(z / size);
+      for (const q of list) { const k = keyOf(q[0], q[1], q[2]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(q); }
+      const stride = Math.max(1, Math.floor(list.length / 2500));
+      const candidates = [];
+      for (let s = 0; s < list.length; s += stride) {
+        const p = list[s], near = [];
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++)
+          for (const q of grid.get(keyOf(p[0] + dx * size, p[1] + dy * size, p[2] + dz * size)) || [])
+            if (Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) <= reach) near.push(q);
+        const sum = [0, 0, 0], mid = [0, 0, 0];
+        for (const q of near) for (let a = 0; a < 3; a++) { sum[a] += q[3 + a]; mid[a] += q[a] / near.length; }
+        const n = unit(sum);
+        let rough = 0;
+        for (const q of near) rough += ((q[0] - mid[0]) * n[0] + (q[1] - mid[1]) * n[1] + (q[2] - mid[2]) * n[2]) ** 2;
+        rough = Math.sqrt(rough / near.length);
+        if (rough > 1.2 + 0.5 * h) continue;
+        const pull = direction.get(A);
+        if (strict && pull && pull[0] * n[0] + pull[1] * n[1] + pull[2] * n[2] > -0.6) continue;
+        const shift = (mid[0] - p[0]) * n[0] + (mid[1] - p[1]) * n[1] + (mid[2] - p[2]) * n[2];
+        candidates.push({ p: [0, 1, 2].map(a => p[a] + n[a] * shift), n, rough });
+      }
+      candidates.sort((a, b) => a.rough - b.rough);
+      /* material from the two pieces all round the pocket */
+      function roomy(c) {
+        const u = unit(Math.abs(c.n[2]) < 0.9 ? [-c.n[1], c.n[0], 0] : [0, -c.n[2], c.n[1]]);
+        const v = [c.n[1] * u[2] - c.n[2] * u[1], c.n[2] * u[0] - c.n[0] * u[2], c.n[0] * u[1] - c.n[1] * u[0]];
+        const reachT = depth + wall;
+        let total = 0, bad = 0;
+        for (const r of [0, radius / 2, radius, radius + wall]) {
+          const around = r ? 14 : 1;
+          for (let k = 0; k < around; k++) {
+            const angle = k / around * 2 * Math.PI, cx = Math.cos(angle) * r, cy = Math.sin(angle) * r;
+            for (let t = -reachT; t <= reachT + 1e-6; t += reachT / 4) {
+              const q = pieceAt([0, 1, 2].map(a => c.p[a] + u[a] * cx + v[a] * cy + c.n[a] * t));
+              total++;
+              if (q !== A && q !== B) bad++;
+              else if ((t < -1.2 - h && q !== A) || (t > 1.2 + h && q !== B)) bad++;
+            }
+          }
+        }
+        return bad <= total * 0.015;
+      }
+      const chosen = [], good = [];
+      for (const c of candidates) {
+        if (good.length >= 250) break;
+        if (roomy(c)) good.push(c);
+      }
+      while (chosen.length < count && good.length) {
+        const apart = c => Math.min(...chosen.map(q => Math.hypot(c.p[0] - q.p[0], c.p[1] - q.p[1], c.p[2] - q.p[2])));
+        let best = 0;
+        if (chosen.length) for (let k = 1; k < good.length; k++) if (apart(good[k]) - 2 * good[k].rough > apart(good[best]) - 2 * good[best].rough) best = k;
+        const c = good.splice(best, 1)[0];
+        if (!chosen.length || apart(c) > 2 * radius + wall + 1) chosen.push(c);
+      }
+      return chosen;
+    }
+    /* make the two faces flat and square to the magnet where a pocket goes */
+    function flatten(c, A, B) {
+      const reach = radius + wall, tall = 2.5, extent = Math.ceil((reach + tall) / h);
+      const at = c.p.map((x, a) => Math.round((x - origin[a]) / h));
+      for (let dz = -extent; dz <= extent; dz++) for (let dy = -extent; dy <= extent; dy++) for (let dx = -extent; dx <= extent; dx++) {
+        const v = [at[0] + dx, at[1] + dy, at[2] + dz];
+        if (v.some((x, a) => x < 0 || x >= dims[a])) continue;
+        const i = v[0] + v[1] * nx + v[2] * nx * ny;
+        if (P[i] !== A && P[i] !== B) continue;
+        const r = v.map((x, a) => origin[a] + x * h - c.p[a]), t = r[0] * c.n[0] + r[1] * c.n[1] + r[2] * c.n[2];
+        if (Math.abs(t) > tall || Math.hypot(r[0] - t * c.n[0], r[1] - t * c.n[1], r[2] - t * c.n[2]) > reach) continue;
+        P[i] = t < 0 ? A : B;
+      }
+    }
+    const magnets = [], mates = new Map();
+    for (const id of order) {
+      const options = [];
+      for (const [key, list] of joints) {
+        const [a, b] = key.split(':').map(Number);
+        if (a === id) options.push({ b, list });
+      }
+      // the brainstem holds together as a column; otherwise the largest joint first
+      const wanted = { medulla: 'pons', pons: 'midbrain' }[pieces[id].key];
+      options.sort((p, q) => (pieces[q.b].key === wanted) - (pieces[p.b].key === wanted) || q.list.length - p.list.length);
+      if (!options.length) continue;
+      let placed = [], partner = options[0];
+      for (const strict of [true, false]) {
+        for (const o of options.slice(0, 3)) {
+          const found = magnetsOn(o.list, id, o.b, strict);
+          if (found.length > placed.length) { placed = found; partner = o; }
+          if (placed.length >= count || (found.length && pieces[o.b].key === wanted)) break;
+        }
+        if (placed.length) break;
+      }
+      if (count) for (const c of placed) flatten(c, id, partner.b);
+      mates.set(id, partner);
+      if (!placed.length) notes.push(`No spot for this magnet size between the ${pieces[id].name.toLowerCase()} and the ${pieces[partner.b].name.toLowerCase()}. Try a smaller magnet.`);
+      for (const c of placed) magnets.push(Object.assign({}, spec, { kind: 'joint', p: c.p.map(x => +x.toFixed(3)), n: c.n, joint: [pieces[id].name, pieces[partner.b].name] }));
+    }
+
+    /* ---------- colours: at most maxColours in each piece ---------- */
+    say(0.86, 'Limiting colours');
+    const sizes = pieces.map(() => new Map());
+    for (let i = 0; i < N; i++) if (P[i] && C[i]) sizes[P[i]].set(C[i], (sizes[P[i]].get(C[i]) || 0) + 1);
+    // a colour has to cover a worthwhile amount of the piece to be worth a filament slot
+    const allowed = sizes.map(m => new Set([...m].sort((a, b) => b[1] - a[1]).slice(0, maxColours)
+      .filter((x, n) => !n || x[1] * voxelMl >= 500).map(x => x[0])));
+    {
+      const keep = new Uint8Array(N), list = [];
+      for (let i = 0; i < N; i++) if (P[i]) { if (allowed[P[i]].has(C[i])) keep[i] = C[i]; else list.push(i); }
+      // recolour from neighbours within the same piece
+      let todo = list;
+      while (todo.length) {
+        const found = [], next = [];
+        for (const i of todo) {
+          let c = 0;
+          for (const s of step) { for (const j of [i - s, i + s]) if (!c && P[j] === P[i] && keep[j]) c = keep[j]; }
+          if (c) found.push(i, c); else next.push(i);
+        }
+        if (!found.length) break;
+        for (let k = 0; k < found.length; k += 2) keep[found[k]] = found[k + 1];
+        todo = next;
+      }
+      for (let i = 0; i < N; i++) if (P[i]) C[i] = keep[i] || allowed[P[i]].values().next().value;
+    }
+
+    /* ---------- meshing ---------- */
+    const parts = [], list = [];
+    const info = counts();
+    const total = info.reduce((s, r) => s + r.size, 0);
+    const centre = [0, 1, 2].map(a => origin[a] + h * info.reduce((s, r) => s + r.sum[a], 0) / total);
+    const colourOf = name => (opts.colours && opts.colours[name]) || PAINTS[name];
+    const shift = 0.4 * (gap / 2) / h;    // iso offset that leaves `gap` mm between mating faces
+    const g = new Float32Array(N);
+
+    function blur(box, size, inSet) {
+      const [sx, sy, sz] = size, n = sx * sy * sz;
+      let a = new Float32Array(n), b = new Float32Array(n);
+      for (let z = 0; z < sz; z++) for (let y = 0; y < sy; y++) for (let x = 0; x < sx; x++)
+        a[x + y * sx + z * sx * sy] = inSet(box[0] + x + (box[1] + y) * nx + (box[2] + z) * nx * ny) ? 1 : 0;
+      const strides = [1, sx, sx * sy];
+      for (let pass = 0; pass < 2; pass++) for (let axis = 0; axis < 3; axis++) {
+        const s = strides[axis];
+        for (let i = 0; i < n; i++) b[i] = 0.5 * a[i] + 0.25 * ((i >= s ? a[i - s] : a[i]) + (i + s < n ? a[i + s] : a[i]));
+        [a, b] = [b, a];
+      }
+      return a;
+    }
+
+    let done = 0;
+    const live = order.filter(id => info[id].size);
+    for (const id of live) {
+      say(0.87 + 0.12 * done++ / live.length, 'Meshing ' + pieces[id].name.toLowerCase());
+      const r = info[id];
+      const box = r.lo.map(x => Math.max(0, x - 4)), end = r.hi.map((x, a) => Math.min(dims[a] - 1, x + 4));
+      const size = box.map((x, a) => end[a] - x + 1);
+      const others = blur(box, size, i => P[i] && P[i] !== id);
+      const own = [...new Set(allowed[id])].filter(c => sizes[id].has(c));
+      const index = list.length;
+      const colours = [];
+      for (const c of own) {
+        const rival = own.length > 1 ? blur(box, size, i => P[i] === id && C[i] !== c) : null;
+        g.fill(band);
+        for (let z = 1; z < size[2] - 1; z++) for (let y = 1; y < size[1] - 1; y++) for (let x = 1; x < size[0] - 1; x++) {
+          const s = x + y * size[0] + z * size[0] * size[1];
+          const i = box[0] + x + (box[1] + y) * nx + (box[2] + z) * nx * ny;
+          let value = Math.max(F[i], (others[s] - (0.5 - shift)) * 2 * h);
+          if (rival) value = Math.max(value, (rival[s] - 0.5) * 2 * h);
+          g[i] = value === 0 ? 1e-5 : value;
+        }
+        let mesh = Core.polygonise(g, nx, ny, nz, h, origin, box, end);
+        if (!mesh.f.length) continue;
+        Core.smooth(mesh, 3);
+        mesh = dropSpecks(Core.decimate(mesh, 0.3 * h));
+        if (!mesh.f.length) continue;
+        colours.push(colourOf(paintNames[c]));
+        parts.push({ piece: index, name: paintNames[c], colour: colourOf(paintNames[c]), v: mesh.v, f: mesh.f });
+      }
+      if (!colours.length) continue;
+      const mate = mates.get(id);
+      let flat = null;
+      // lay the piece on the joint it shares with its largest neighbour
+      let largest = 0;
+      for (const [key, pts] of joints) {
+        const [a, b] = key.split(':').map(Number);
+        if ((a !== id && b !== id) || pts.length <= largest) continue;
+        largest = pts.length;
+        const sum = [0, 0, 0];
+        for (const q of pts) for (let k = 0; k < 3; k++) sum[k] += q[3 + k] * (a === id ? 1 : -1);
+        flat = unit(sum);
+      }
+      list.push({
+        name: pieces[id].name, colours, flat,
+        centre: [0, 1, 2].map(a => origin[a] + h * r.sum[a] / r.size - centre[a]),
+        pull: direction.get(id) || null, trimmed: pieces[id].trimmed || 0,
+        mate: mate ? pieces[mate.b].name : null, ml: r.size * voxelMl / 1000
+      });
+    }
+    say(1, 'Done');
+    return { parts, pieces: list, magnets, notes: [...new Set(notes)], voxel: h, timings };
+  }
+
+  /* Remove tiny separate shells left over at colour and piece boundaries. */
+  function dropSpecks({ v, f }) {
+    const parent = new Int32Array(v.length / 3).map((x, i) => i);
+    const find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
+    for (let t = 0; t < f.length; t += 3) { parent[find(f[t])] = find(f[t + 1]); parent[find(f[t + 1])] = find(f[t + 2]); }
+    const volume = new Map();
+    for (let t = 0; t < f.length; t += 3) {
+      const a = f[t] * 3, b = f[t + 1] * 3, c = f[t + 2] * 3, root_ = find(f[t]);
+      const six = v[a] * (v[b + 1] * v[c + 2] - v[b + 2] * v[c + 1]) - v[a + 1] * (v[b] * v[c + 2] - v[b + 2] * v[c]) + v[a + 2] * (v[b] * v[c + 1] - v[b + 1] * v[c]);
+      volume.set(root_, (volume.get(root_) || 0) + six / 6);
+    }
+    const map = new Int32Array(v.length / 3).fill(-1), verts = [], faces = [];
+    for (let t = 0; t < f.length; t += 3) {
+      if (Math.abs(volume.get(find(f[t]))) < MIN_BIT) continue;
+      for (let k = 0; k < 3; k++) {
+        let m = map[f[t + k]];
+        if (m < 0) { m = map[f[t + k]] = verts.length / 3; verts.push(v[f[t + k] * 3], v[f[t + k] * 3 + 1], v[f[t + k] * 3 + 2]); }
+        faces.push(m);
+      }
+    }
+    return { v: Float32Array.from(verts), f: Uint32Array.from(faces) };
+  }
+
+  root.Kit = { build, classify, PAINTS, DEFAULT_SPLIT };
+  if (typeof module !== 'undefined') module.exports = root.Kit;
+})(typeof self !== 'undefined' ? self : this);

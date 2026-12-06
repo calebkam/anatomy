@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Positioning Kit Generator</title>
+<meta name="color-scheme" content="dark light">
+<script src="../shared/theme.js"></script>
+<script src="../shared/versions.js"></script>
+<style>html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+</head>
+<body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<style>
+/* Layout: sticky 3D viewport on the left, parameter column on the right; stacks on phones. */
+:root{
+  --bg:#1A1918; --panel:#232220; --ink:#ECE8E1; --muted:#9A958B; --line:#3A3835;
+  --accent:#D97757; --accent-ink:#1F0E07; --vp:#121110; --grid:#2A2826; --gridc:#3E3B37;
+  --c-head:#e9805f; --c-saddle:#55b3a6; --c-riser:#86a1ca; --c-base:#86948e; --c-dowel:#e3b955; --c-neck:#b39bd9;
+  --warn:#e7b75c; --warn-bg:#2d2411;
+  --font-ui:'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#F0EEE6; --panel:#FAF9F5; --ink:#1F1E1D; --muted:#6B665C; --line:#DDD9CC;
+  --accent:#C15F3C; --accent-ink:#FFFFFF; --vp:#E7E3D8; --grid:#D3CFC3; --gridc:#B5AFA0;
+  --c-head:#d0694b; --c-saddle:#3b8a80; --c-riser:#6a85ac; --c-base:#59655f; --c-dowel:#d4a03a; --c-neck:#8b6bb5;
+  --warn:#8a5200; --warn-bg:#f7ead0;
+  color-scheme:light;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 14px; line-height: 1.45; }
+.app { max-width: 1240px; margin: 0 auto; padding-block: 18px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; margin-bottom: 14px; }
+h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 60ch; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.tab { font: inherit; font-weight: 500; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.tab i { width: 10px; height: 10px; border-radius: 50%; background: var(--sw); display: inline-block; }
+.tab[aria-selected="true"] { border-color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); font-weight: 700; }
+.tab:hover { border-color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
+.stage { position: sticky; top: 12px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+#view { position: relative; width: 100%; height: min(66vh, 640px); min-height: 320px; background: var(--vp); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; touch-action: none; }
+#view canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+#view canvas:active { cursor: grabbing; }
+.hint { position: absolute; left: 12px; bottom: 10px; font: 11px var(--font-mono); color: var(--muted); pointer-events: none; }
+.busy { position: absolute; right: 12px; top: 10px; font: 12px var(--font-mono); color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; }
+.nogl { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.stat { background: var(--panel); padding: 8px 12px; min-width: 0; }
+.stat dt { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.stat dd { margin: 2px 0 0; font: 500 14px var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.warns { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.warns li { background: var(--warn-bg); color: var(--warn); border-radius: 6px; padding: 7px 10px 7px 34px; position: relative; }
+.warns li::before { content: "!"; position: absolute; left: 10px; top: 7px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid currentColor; font: 700 11px/13px var(--font-mono); text-align: center; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px 16px; min-width: 0; }
+.blurb { margin: 0 0 12px; color: var(--muted); }
+fieldset { border: 0; border-top: 1px solid var(--line); margin: 14px 0 0; padding: 12px 0 0; min-width: 0; }
+fieldset:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+legend { padding: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; margin-bottom: 10px; }
+.row label { min-width: 0; }
+.val { display: inline-flex; align-items: baseline; gap: 4px; }
+.val input { width: 66px; font: 500 13px var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; }
+.val em { font: normal 11px var(--font-mono); color: var(--muted); width: 22px; }
+.row input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
+.seg { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.seg button, .btn { font: inherit; font-weight: 500; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { border-color: var(--ink); font-weight: 700; }
+.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; }
+.res { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: 14px; }
+select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; }
+.actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.btn:disabled { opacity: 0.55; cursor: progress; }
+.note { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.toast { min-height: 18px; font: 12px var(--font-mono); color: var(--muted); margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .stage { position: static; }
+  #view { height: min(78vw, 460px); min-height: 280px; }
+}
+</style>
+
+<div class="app">
+  <header>
+    <h1>Positioning Kit Generator</h1>
+    <p>Parametric rests for a head or limb lying on its uncut surface. Set the sizes, check the preview, download STL files for printing.</p>
+  </header>
+  <div class="tabs" role="tablist" id="tabs" aria-label="Part"></div>
+  <div class="layout">
+    <section class="stage" aria-label="3D preview">
+      <div id="view"><span class="hint">drag: orbit · scroll: zoom · shift-drag: pan</span><span class="busy" id="busy">Building…</span></div>
+      <dl class="stats" id="stats"></dl>
+      <ul class="warns" id="warns"></ul>
+    </section>
+    <aside class="panel" aria-label="Parameters">
+      <p class="blurb" id="blurb"></p>
+      <div id="special"></div>
+      <div id="controls"></div>
+      <div class="res">
+        <label for="res">Mesh resolution</label>
+        <select id="res"><option value="1.6">Draft · 1.6 mm</option><option value="1" selected>Standard · 1.0 mm</option><option value="0.7">Fine · 0.7 mm</option></select>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="dlPart">Download this part</button>
+        <button class="btn" id="dlKit">Download the whole kit</button>
+        <button class="btn" id="reset">Reset to defaults</button>
+        <p class="toast" id="toast" role="status"></p>
+        <p class="note">Downloads arrive as a .zip with the .stl files and a parameters.json inside. Fine gives the smoothest print files and takes a few seconds longer. Dimensions are in millimetres. Every part is exported in its print orientation: upright, flat face on the bed. Only the head cradle needs supports. To grip the bench, stick a silicone or rubber sheet to the flat underside of the base.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script src="../shared/vendor/three.min.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+<script src="../shared/nav.js"></script>
+</body>
+</html>

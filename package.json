@@ -1,0 +1,9 @@
+{
+  "name": "anatomy-print",
+  "private": true,
+  "description": "Browser tools for anatomy teaching: Positioning Kit Generator, Brain Matrix Generator, Atlas Builder and Layerline Slicer.",
+  "scripts": {
+    "serve": "python3 -m http.server 8000",
+    "test": "node --test atlas-builder/tests/*.test.js"
+  }
+}
