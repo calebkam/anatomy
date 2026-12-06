@@ -357,6 +357,7 @@
         stopWorker();
         if (e.data.error) { status(`Could not build the solid: ${e.data.error}. Try a larger detail size.`, 'bad'); renderChecks(); return; }
         const res = e.data.result;
+        res.notes.push(...lesions.notes);
         const meshes = res.meshes.map(m => Object.assign({ v: m.v, f: m.f }, info.get(m.key)));
         if (!meshes.length) { status('Nothing left to print at this detail size. Increase thickening.', 'warn'); renderChecks(); return; }
         built = { meshes, voxel: res.voxel, pieces: res.pieces, ml: meshes.reduce((s, m) => s + Math.abs(Core.volume(m.v, m.f)), 0) / 1000 };
@@ -379,6 +380,10 @@
   }
 
   /* ---------- take-apart kit ---------- */
+  /* lesions for this organ; a clicked spot only counts at the scale and turn it was clicked at */
+  const pathSig = () => state.scale + '/' + JSON.stringify(state.rot);
+  const pathEntries = organ => state.kit.path.filter(e => e.organ === organ.key).map(e => Object.assign({}, e, { at: e.at && e.at.sig === pathSig() ? e.at : undefined }));
+  let placing = null, zshift = 0;
   async function buildKit() {
     const sel = TakeApart.kit(pack, selectedIndices()), ids = sel.ids, organ = sel.organ;
     if (!ids.length) return;
@@ -390,7 +395,7 @@
       if (mine !== version) return;
       const spec = state.spec, count = +$('#magCount').value;
       // same inputs as last time: keep the magnets as the user left them
-      const sig = JSON.stringify([organ.key, state.pack, set().slice().sort(), state.scale, state.rot, state.thicken, state.kit.split, spec, count, state.wall]);
+      const sig = JSON.stringify([organ.key, state.pack, set().slice().sort(), state.scale, state.rot, state.thicken, state.kit.split, spec, count, state.wall, pathEntries(organ)]);
       const kept = sig === state.kit.sig && state.magnets.some(m => m.kind === 'joint');
       worker = new Worker('js/kit.worker.js');
       renderChecks();
@@ -409,6 +414,7 @@
         }));
         const bounds = Core.bounds(meshes.map(m => m.v));
         for (const m of meshes) for (let i = 2; i < m.v.length; i += 3) m.v[i] -= bounds.lo[2];
+        zshift = bounds.lo[2];
         if (!kept) {
           for (const m of res.magnets) m.p[2] -= bounds.lo[2];
           state.magnets = state.magnets.filter(m => m.kind === 'surface' && !state.kit.sig).concat(res.magnets);
@@ -428,9 +434,12 @@
         save(); renderSize(); renderChecks(); renderPicked();
       };
       worker.onerror = () => { stopWorker(); status('The kit builder stopped, probably out of memory. Try a smaller scale.', 'bad'); renderChecks(); };
+      const items = r.meshes.map(m => Object.assign({ v: m.v, f: m.f.slice(), name: pack.parts[m.id].name }, TakeApart.classify(pack, m.id, organ)));
+      const frame = { left: Core.orient(1, 0, 0, state.rot), ant: Core.orient(0, 0, 1, state.rot), sup: Core.orient(0, 1, 0, state.rot) };
+      const lesions = Pathology.generate(pathEntries(organ), items, frame, state.scale / 100);
       worker.postMessage({
-        items: r.meshes.map(m => Object.assign({ v: m.v, f: m.f.slice() }, TakeApart.classify(pack, m.id, organ))),
-        opts: { organ: organ.key, left: Core.orient(1, 0, 0, state.rot), anterior: Core.orient(0, 0, 1, state.rot), split: state.kit.split, offset: state.thicken, maxVoxels: memory, magnet: spec, count, wall: state.wall }
+        items: items.concat(lesions.items),
+        opts: { extraUnits: lesions.extraUnits, organ: organ.key, left: Core.orient(1, 0, 0, state.rot), anterior: Core.orient(0, 0, 1, state.rot), split: state.kit.split, offset: state.thicken, maxVoxels: memory, magnet: spec, count, wall: state.wall }
       });
     } catch (err) {
       stopWorker(); status(err.message, 'bad'); renderChecks();
@@ -734,6 +743,11 @@
     }
     try {
       viewer = Viewer.create($('#view'), (id, hit) => {
+        if (placing !== null && hit) {
+          const e = state.kit.path[placing]; placing = null;
+          if (e) { e.at = { p: [hit.p[0], hit.p[1], hit.p[2] + (built ? zshift : 0)], n: hit.n, sig: pathSig() }; status('Placed. Build the kit again to see it.'); save(); TakeApart.render(state, pack, selectedIndices(), built); }
+          return;
+        }
         if (tools.pick(hit, id)) return;
         if (built) return; // on a built model the ids are kit pieces, not structures
         picked = id; viewer.paint(colourOf, picked); renderPicked();
@@ -758,6 +772,7 @@
     });
     wire();
     $('#kitBuild').onclick = buildKit;
+    TakeApart.onPlace = n => { placing = n; status('Click the organ where the lesion should go.'); };
     TakeApart.onChange = () => { save(); TakeApart.render(state, pack, selectedIndices(), built); };
     TakeApart.onColour = () => {
       save();

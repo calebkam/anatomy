@@ -123,3 +123,31 @@ test('heart chambers, vessels and join-only structures', () => {
   const merged = Kit.build(items, { organ: 'cardio', voxel: 1, split: { vessels: false, atria: false } });
   assert.deepStrictEqual(merged.pieces.map(p => p.name), ['Ventricles']);
 });
+
+test('pathology: five conditions per organ system, each builds a closed lesion', () => {
+  const Pathology = require('../js/pathology.js');
+  for (const key of ['brain', 'cardio', 'respiratory', 'renal']) {
+    assert.strictEqual(Pathology.catalogue[key].length, 5, key);
+    for (const d of Pathology.catalogue[key]) assert.ok(Pathology.PAINTS[d.paint], d.id);
+  }
+  // a kidney stand-in with a pelvis, and a tumour that comes off
+  const kid = (c) => Object.assign(sphere(c, 24), { unit: 'kidney', paint: 'Kidney', name: 'Kidney' });
+  const hosts = [kid([-40, 0, 40]), kid([40, 0, 40])];
+  const frame = { left: [1, 0, 0], ant: [0, -1, 0], sup: [0, 0, 1] };
+  const g = Pathology.generate([{ organ: 'renal', id: 'rcc', removable: true, size: 30 }, { organ: 'renal', id: 'cyst' }], hosts, frame, 1);
+  assert.ok(g.items.length >= 2 && g.notes.length === 0);
+  for (const it of g.items) assert.strictEqual(Core.openEdges(it.f), 0);
+  assert.ok(Object.keys(g.extraUnits).length === 1);
+  const r = Kit.build(hosts.concat(g.items), { organ: 'renal', voxel: 1, extraUnits: g.extraUnits });
+  // the removable tumour is its own piece in its own colour; the cyst is a colour inside the kidney
+  assert.ok(r.pieces.some(p => p.name === 'Renal cell carcinoma'));
+  assert.ok(r.parts.some(p => p.name === 'Malignant tumour'));
+  assert.ok(r.parts.some(p => p.name === 'Cyst / bulla'));
+  assert.ok(r.magnets.some(m => m.joint.includes('Renal cell carcinoma')));
+  // the size is real life, so it follows the print scale
+  const small = Pathology.generate([{ organ: 'renal', id: 'cyst', size: 30 }], hosts, frame, 0.5).items[0];
+  const big = Pathology.generate([{ organ: 'renal', id: 'cyst', size: 30 }], hosts, frame, 1).items[0];
+  assert.ok(Core.bounds([big.v]).size[0] > Core.bounds([small.v]).size[0] * 1.5);
+  // nothing to sit on: a note, not a crash
+  assert.ok(Pathology.generate([{ organ: 'renal', id: 'bladderca' }], hosts, frame, 1).notes[0].includes('nothing to put it on'));
+});

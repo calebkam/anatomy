@@ -7,7 +7,7 @@ Browser-based tools for anatomy teaching: preparing and presenting cadaveric mat
 | Home | `index.html` | Landing page with a card for each tool, grouped |
 | Positioning Kit Generator | `positioning-kit/` | Parametric rests for a head or limb; 3D preview and STL download |
 | Brain Matrix Generator | `brain-matrix/` | Brain slicing matrices (fixed block or sliding halves); STL download |
-| Atlas Builder | `atlas-builder/` | Printing anatomical parts for learning and teaching: pick structures from male and female atlases, colour by region, cut, magnet pockets, take-apart kits (brain, heart and vessels, airway and lungs, kidneys and bladder), multicolour 3MF and STL |
+| Atlas Builder | `atlas-builder/` | Printing anatomical parts for learning and teaching: pick structures from male and female atlases, colour by region, cut, magnet pockets, take-apart kits (brain, heart and vessels, airway and lungs, kidneys and bladder) with five common pathologies each (tumours, infarcts, clots, cysts, stones), multicolour 3MF and STL |
 | Layerline Slicer | `slicer/` | Draft 3D print slicer for the Bambu Lab H2S, P2S and Elegoo Centauri Carbon: STL/OBJ/3MF, layer preview, G-code export |
 | Changelog | `changelog/` | What changed in each tool; add an entry here with every release |
 | Shared | `shared/` | `theme.js`, `nav.js`, and one copy of three.js r128 used by the 3D tools |
@@ -41,7 +41,7 @@ All version numbers live in `shared/versions.js`: one per tool plus `site` for t
 
 **Brain Matrix Generator** is split into `engine.js` (matrix geometry), `manifold.js` + `manifold.wasm` (mesh boolean kernel, loaded by `app.js` with `fetch`) and `app.js` (interface).
 
-**Atlas Builder** has its own README-level notes in `atlas-builder/`: data packs in `data/`, the take-apart engine in `js/kit.js`, cuts in `js/cuts.js`, tests in `tests/` (run `npm test`), and converters for your own scans in `tools/`. It keeps its own copy of three.js so the folder also runs alone.
+**Atlas Builder** has its own README-level notes in `atlas-builder/`: data packs in `data/`, the take-apart engine in `js/kit.js`, pathologies in `js/pathology.js`, cuts in `js/cuts.js`, tests in `tests/` (run `npm test`), and converters for your own scans in `tools/`. It keeps its own copy of three.js so the folder also runs alone.
 
 ## Third-party code
 

@@ -103,3 +103,9 @@ button.on, button[aria-pressed=true].grow, #magPlace[aria-pressed=true] { border
 #cp-home { font: inherit; text-decoration: none; background: var(--raise); border: 1px solid var(--line); border-radius: 5px; padding: 5px 9px; color: inherit; }
 #cp-home:hover { border-color: var(--accent); }
 .cp-ver { font: 500 11px/1 ui-monospace, Menlo, monospace; color: var(--blue); border: 1px solid var(--blue); border-radius: 10px; padding: 4px 8px; text-decoration: none; }
+
+/* pathology list */
+#pathList .path { margin: 10px 0 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+#pathList .path .name { font-weight: 600; margin-bottom: 2px; }
+#pathList .path input[type=range] { width: 100%; }
+.field select#pathSelect { flex: 1; min-width: 0; }

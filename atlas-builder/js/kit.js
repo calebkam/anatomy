@@ -67,12 +67,14 @@
       const D = new Float32Array(sx * sy * sz).fill(band * band), inside = new Uint8Array(D.length);
       Core.rasterise([m], sx, sy, sz, h, from.map((x, a) => origin[a] + x * h), band, D, inside);
       const u = unitNames.indexOf(m.unit), c = Math.max(0, paintNames.indexOf(m.paint));
+      // `within`: a lesion that swells beside other structures takes voxels only from its own unit(s)
+      const within = m.within ? new Set(m.within.map(n => unitNames.indexOf(n))) : null;
       for (let z = 0; z < sz; z++) for (let y = 0; y < sy; y++) {
         let g = from[0] + (from[1] + y) * nx + (from[2] + z) * nx * ny, s = y * sx + z * sx * sy;
         for (let x = 0; x < sx; x++, g++, s++) {
           const d = (inside[s] ? -1 : 1) * Math.sqrt(D[s]) - offset - (m.grow || 0);
           // a structure marked `over` takes every voxel inside it, even where another is deeper
-          if (m.over ? d < 0 : d < F[g]) { U[g] = u; C[g] = c; }
+          if (m.over ? d < 0 && (!within || !U[g] || within.has(U[g])) : d < F[g]) { U[g] = u; C[g] = c; }
           if (d < F[g]) F[g] = d;
         }
       }
@@ -197,7 +199,8 @@
     }
 
     /* units that have no piece of their own join whichever unit is nearest */
-    const unitDef = u => organ.units && organ.units[u];
+    const unitTable = Object.assign({}, organ.units, opts.extraUnits);
+    const unitDef = u => unitTable[u];
     {
       const joins = unitNames.map(n => { const d = unitDef(n); return !!d && !!(d.join || (d.toggle && !split[d.toggle] && d.into === '*')); });
       if (joins.some(Boolean)) {
@@ -227,6 +230,7 @@
     const coreFor = s => pieceFor('core' + sideName(s), split.halves ? `${s ? 'Left' : 'Right'} hemisphere core` : 'Cerebrum core', s ? 91 : 90);
     const stemName = split.pons || split.medulla ? 'Midbrain' : 'Brainstem';
     function assign(unitName, left) {
+      if (unitName.startsWith('path:')) { const d = unitTable[unitName] || {}; return pieceFor(unitName, d.name || 'Lesion', d.order || 5, { keep: true }); }
       if (['frontal', 'parietal', 'temporal', 'occipital'].includes(unitName)) {
         if (!split[unitName]) return coreFor(left);
         const order = 40 + ['frontal', 'parietal', 'temporal', 'occipital'].indexOf(unitName) * 2 + (left ? 1 : 0);
@@ -247,12 +251,12 @@
     const sideWord = { L: 'Left', R: 'Right' };
     const coord = (i, a) => a === 0 ? i % nx : a === 1 ? Math.floor(i / nx) % ny : Math.floor(i / (nx * ny));
     function assignOrgan(unitName, left, back) {
-      let def = organ.units[unitName];
+      let def = unitTable[unitName];
       for (let guard = 0; def && def.toggle && !split[def.toggle] && guard < 4; guard++) {
-        const to = [].concat(def.into || []).filter(u => u !== '*' && organ.units[u]);
+        const to = [].concat(def.into || []).filter(u => u !== '*' && unitTable[u]);
         if (!to.length) break;
         unitName = to.find(u => present.has(u)) || to[0];
-        def = organ.units[unitName];
+        def = unitTable[unitName];
       }
       if (!def) def = { name: unitName, order: 95, core: true };
       const side = def.side || (def.sided ? (left ? 'L' : 'R') : '');
@@ -261,7 +265,7 @@
       if (def.sided) name = `${sideWord[side]} ${name}`;
       if (cut) name += back ? ', back half' : ', front half';
       const bump = (def.sided && left ? 1 : 0) + (cut && back ? 2 : 0);
-      return pieceFor(unitName + (def.sided ? side : '') + (cut ? (back ? 'B' : 'F') : ''), name, (def.order || 50) + bump, { side, core: !!def.core, prefer: cut ? frontDir(back ? -1 : 1) : undefined });
+      return pieceFor(unitName + (def.sided ? side : '') + (cut ? (back ? 'B' : 'F') : ''), name, (def.order || 50) + bump, { side, core: !!def.core, keep: !!def.keep, prefer: cut ? frontDir(back ? -1 : 1) : undefined });
     }
     // a flat cut is pulled apart square to its face
     const frontDir = k => { const d = [0, 0, 0]; d[frontAx.a] = frontAx.sign * k; return d; };
@@ -313,6 +317,7 @@
     const biggest = touch => [...touch].sort((a, b) => b[1] - a[1]).map(x => x[0])[0];
     function tidy() {
       for (let id = 1; id < pieces.length; id++) {
+        if (pieces[id].keep) continue;      // a lesion that comes off stays however small
         components(id).forEach((c, n) => {
           const to = biggest(c.touch);
           if (n === 0) {
@@ -456,7 +461,6 @@
         list.push([c[0], c[1], c[2], dir[0], dir[1], dir[2]]);
       }
     }
-    if (typeof process !== 'undefined' && process.env.KITDEBUG) for (const [k, l] of joints) { const [a, b] = k.split(':').map(Number); console.log('joint', pieces[a].name, '/', pieces[b].name, l.length); }
     const spec = Object.assign({ shape: 'round', dia: 6, w: 10, l: 5, depth: 2, clear: 0.2, turn: 0 }, opts.magnet);
     const wall = opts.wall === undefined ? 1.2 : opts.wall, count = opts.count === undefined ? 2 : opts.count;
     const radius = spec.shape === 'block' ? Math.hypot(spec.w + spec.clear, spec.l + spec.clear) / 2 : (spec.dia + spec.clear) / 2;
@@ -510,7 +514,6 @@
         }
         return bad <= total * 0.015;
       }
-      if (typeof process !== 'undefined' && process.env.KITDEBUG) console.log('  candidates', candidates.length, 'of', list.length, pieces[A].name, '/', pieces[B].name, strict);
       const chosen = [], good = [];
       for (const c of candidates) {
         if (good.length >= 250) break;
@@ -570,8 +573,14 @@
     const sizes = pieces.map(() => new Map());
     for (let i = 0; i < N; i++) if (P[i] && C[i]) sizes[P[i]].set(C[i], (sizes[P[i]].get(C[i]) || 0) + 1);
     // a colour has to cover a worthwhile amount of the piece to be worth a filament slot
-    const allowed = sizes.map(m => new Set([...m].sort((a, b) => b[1] - a[1]).slice(0, maxColours)
-      .filter((x, n) => !n || x[1] * voxelMl >= (organ.minPaint || 500)).map(x => x[0])));
+    // a pathology colour always keeps a slot (down to a few mm3), the rest compete on size
+    const isPath = c => !!(root.Pathology && root.Pathology.PAINTS[paintNames[c]]);
+    const allowed = sizes.map(m => {
+      const paths = [...m].filter(x => isPath(x[0]) && x[1] * voxelMl >= 8).sort((a, b) => b[1] - a[1]).slice(0, 2);
+      const others = [...m].filter(x => !paths.includes(x)).sort((a, b) => b[1] - a[1]);
+      const room = maxColours - paths.length, first = !paths.length;
+      return new Set([...paths, ...others.slice(0, room).filter((x, n) => (first && !n) || x[1] * voxelMl >= (organ.minPaint || 500))].map(x => x[0]));
+    });
     {
       const keep = new Uint8Array(N), list = [];
       for (let i = 0; i < N; i++) if (P[i]) { if (allowed[P[i]].has(C[i])) keep[i] = C[i]; else list.push(i); }

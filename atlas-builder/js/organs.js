@@ -206,6 +206,8 @@
   }
   /* every switch of every organ, and every paint name, in one place for saved state */
   const defaults = Object.assign({}, ...order.map(k => organs[k].defaults));
+  const PP = (root.Pathology || (typeof require !== 'undefined' ? require('./pathology.js') : { PAINTS: {} })).PAINTS;
+  order.forEach(k => Object.assign(organs[k].paints, PP));
   const paints = Object.assign({}, ...order.map(k => organs[k].paints));
 
   root.Organs = { organs, order, detect, defaults, paints };
