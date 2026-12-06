@@ -19,8 +19,8 @@
 
     // translucent cutting plane that can be dragged and tilted
     const plane = new THREE.Group();
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#f5852a', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
-    const rim = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)), new THREE.LineBasicMaterial({ color: '#f5852a' }));
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#E5322D', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+    const rim = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)), new THREE.LineBasicMaterial({ color: '#E5322D' }));
     plane.add(sheet, rim);
     plane.visible = false;
     scene.add(plane);

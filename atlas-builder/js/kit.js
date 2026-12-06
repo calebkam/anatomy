@@ -6,42 +6,17 @@
 (function (root) {
   'use strict';
   const Core = root.Core || require('./core.js');
+  const Organs = root.Organs || require('./organs.js');
 
-  const LOBES = { 'Frontal lobe': 'frontal', 'Parietal lobe': 'parietal', 'Temporal lobe': 'temporal', 'Occipital lobe': 'occipital' };
-  const CORE_PAINT = {
-    'White matter and tracts': 'White matter', 'Basal ganglia': 'Deep grey matter', 'Thalamus and hypothalamus': 'Deep grey matter',
-    'Limbic lobe': 'Limbic lobe and insula', 'Insula': 'Limbic lobe and insula', 'Ventricles and CSF': 'Ventricles'
-  };
-  const PAINTS = {
-    'Frontal lobe': '#d9534f', 'Parietal lobe': '#e8c14a', 'Temporal lobe': '#4d9de0', 'Occipital lobe': '#5cb85c',
-    'Cerebellum': '#8e6bbf', 'Midbrain': '#e3a96b', 'Pons': '#c9804a', 'Medulla': '#8f4f2c',
-    'White matter': '#f1ead9', 'Deep grey matter': '#8a5a44', 'Limbic lobe and insula': '#d9a520', 'Ventricles': '#7ec8e3'
-  };
-
-  /* Which part of the kit a structure belongs to. `group` is its name in the brain colour scheme. */
-  function classify(name, group) {
-    if (LOBES[group]) return { unit: LOBES[group], paint: group };
-    if (group === 'Cerebellum') return { unit: 'cerebellum', paint: 'Cerebellum' };
-    if (group === 'Brainstem') {
-      // some sources only give "hindbrain": those voxels join whichever of pons or medulla is nearest
-      if (/hindbrain/i.test(name)) return { unit: 'hindbrain', paint: null };
-      if (/pon(s|tine)\b/i.test(name)) return { unit: 'pons', paint: 'Pons' };
-      if (/medulla|olive|pyramidal/i.test(name)) return { unit: 'medulla', paint: 'Medulla' };
-      return { unit: 'midbrain', paint: 'Midbrain' };
-    }
-    const paint = CORE_PAINT[group] || 'White matter';
-    // channels running through the brainstem belong to whatever surrounds them
-    if (/aqueduct|fourth ventricle|central canal/i.test(name)) return { unit: 'channel', paint };
-    // in the BodyParts3D set this gyrus reaches the outer surface, so it travels with the frontal lobe
-    if (/accessory short gyr/i.test(name)) return { unit: 'frontal', paint };
-    // the white matter under a lobe goes with that lobe; the great tracts stay in the core
-    if (paint === 'White matter' && !/callos|commissur|capsule|fornix|septum|stria|mammillothalamic|olfactory/i.test(name)) return { unit: 'white', paint };
-    return { unit: 'core', paint };
+  const LOBES = Organs.organs.brain.lobes, PAINTS = Organs.paints;
+  /* Which part of the kit a structure belongs to (brain: `group` is its name in the brain colour scheme). */
+  function classify(name, group, organ, cat) {
+    const o = Organs.organs[organ || 'brain'];
+    return o.classify({ name, cat }, group);
   }
-
-  const DEFAULT_SPLIT = { halves: true, frontal: true, parietal: true, temporal: true, occipital: true, cerebellum: true, brainstem: true, pons: true, medulla: true };
+  const DEFAULT_SPLIT = Organs.defaults;
   const MIN_PIECE = 1500;   // mm3: smaller than this is not worth splitting off
-  const MIN_BIT = 3;        // mm3: stray shells below this are dropped
+  const MIN_BIT = 10;       // mm3: stray shells below this are dropped
 
   const DIRECTIONS = [];
   for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if (x || y || z) DIRECTIONS.push([x, y, z]);
@@ -51,6 +26,10 @@
      opts: {split, voxel, offset, gap, maxColours, colours:{paint:hex}, magnet:{shape,dia,w,l,depth,clear,turn}, count, wall} */
   function build(items, opts, progress) {
     const split = Object.assign({}, DEFAULT_SPLIT, opts.split);
+    const organ = Organs.organs[opts.organ || 'brain'], isBrain = organ.key === 'brain';
+    // which way is the subject's left, and which way is front, in print space
+    const axisOf = (v, dflt) => { const w = v || dflt, a = [0, 1, 2].reduce((m, k) => Math.abs(w[k]) > Math.abs(w[m]) ? k : m, 0); return { a, sign: w[a] < 0 ? -1 : 1 }; };
+    const leftAx = axisOf(opts.left, [1, 0, 0]), frontAx = axisOf(opts.anterior, [0, -1, 0]);
     let clock = Date.now(), stage = '';
     const timings = [];
     const say = (x, text) => {
@@ -66,19 +45,20 @@
     const all = Core.bounds(items.map(m => m.v));
     let h = Math.max(0.3, opts.voxel || 0.7), nx, ny, nz;
     for (;;) {
-      const pad = 2 * (offset + 4 * h);
+      const pad = 2 * (offset + 4 * h + Math.max(0, ...items.map(m => m.grow || 0)));
       [nx, ny, nz] = all.size.map(s => Math.ceil((s + pad) / h) + 1);
       if (nx * ny * nz <= (opts.maxVoxels || 10e6)) break;
       h *= 1.08;
     }
     const origin = all.lo.map((x, a) => x - offset - 4 * h + h * [0.01371, 0.00917, 0.00533][a]);
     const N = nx * ny * nz, dims = [nx, ny, nz], step = [1, nx, nx * ny];
-    const band = offset + 1.8 * h;
-    const midX = (all.lo[0] + all.hi[0]) / 2;
+    const grow = Math.max(0, ...items.map(m => m.grow || 0)), band = offset + grow + 1.8 * h;
+    const midLeft = (all.lo[leftAx.a] + all.hi[leftAx.a]) / 2;
     const F = new Float32Array(N).fill(band);          // signed distance to the whole model
-    const unitNames = ['', ...new Set(items.map(m => m.unit))], paintNames = ['', ...Object.keys(PAINTS)];
+    const unitNames = ['', ...new Set(items.map(m => m.unit))], paintNames = ['', ...Object.keys(organ.paints)];
     const U = new Uint8Array(N), C = new Uint8Array(N); // anatomical unit and paint of each voxel
 
+    items = items.slice().sort((p, q) => !!p.over - !!q.over);
     items.forEach((m, n) => {
       const b = Core.bounds([m.v]);
       const from = b.lo.map((x, a) => Math.max(0, Math.floor((x - band - origin[a]) / h) - 1));
@@ -90,8 +70,10 @@
       for (let z = 0; z < sz; z++) for (let y = 0; y < sy; y++) {
         let g = from[0] + (from[1] + y) * nx + (from[2] + z) * nx * ny, s = y * sx + z * sx * sy;
         for (let x = 0; x < sx; x++, g++, s++) {
-          const d = (inside[s] ? -1 : 1) * Math.sqrt(D[s]) - offset;
-          if (d < F[g]) { F[g] = d; U[g] = u; C[g] = c; }
+          const d = (inside[s] ? -1 : 1) * Math.sqrt(D[s]) - offset - (m.grow || 0);
+          // a structure marked `over` takes every voxel inside it, even where another is deeper
+          if (m.over ? d < 0 : d < F[g]) { U[g] = u; C[g] = c; }
+          if (d < F[g]) F[g] = d;
         }
       }
       say(0.45 * (n + 1) / items.length, 'Reading structures');
@@ -214,11 +196,31 @@
       }
     }
 
+    /* units that have no piece of their own join whichever unit is nearest */
+    const unitDef = u => organ.units && organ.units[u];
+    {
+      const joins = unitNames.map(n => { const d = unitDef(n); return !!d && !!(d.join || (d.toggle && !split[d.toggle] && d.into === '*')); });
+      if (joins.some(Boolean)) {
+        const label = new Uint8Array(N), list = [], count = new Map();
+        for (let i = 0; i < N; i++) if (solid[i]) {
+          if (joins[U[i]]) list.push(i); else { label[i] = U[i]; count.set(U[i], (count.get(U[i]) || 0) + 1); }
+        }
+        spread(label, list.slice());
+        // anything that touches nothing (a coronary branch away from the wall, a loose leaflet) is not worth printing
+        for (const i of list) {
+          if (label[i]) U[i] = label[i];
+          else { U[i] = 0; solid[i] = 0; F[i] = h; }
+        }
+      }
+    }
+    const present = new Set();
+    for (let i = 0; i < N; i++) if (solid[i]) present.add(unitNames[U[i]]);
+
     /* ---------- pieces ---------- */
     const pieces = [null];                       // {key, name, order}
     const keyIndex = new Map();
-    function pieceFor(key, name, order) {
-      if (!keyIndex.has(key)) { keyIndex.set(key, pieces.length); pieces.push({ key, name, order }); }
+    function pieceFor(key, name, order, extra) {
+      if (!keyIndex.has(key)) { keyIndex.set(key, pieces.length); pieces.push(Object.assign({ key, name, order }, extra)); }
       return keyIndex.get(key);
     }
     const sideName = s => split.halves ? (s ? 'left' : 'right') : '';
@@ -241,12 +243,50 @@
       }
       return coreFor(left);
     }
+    /* every other organ: pieces come straight from the unit table */
+    const sideWord = { L: 'Left', R: 'Right' };
+    const coord = (i, a) => a === 0 ? i % nx : a === 1 ? Math.floor(i / nx) % ny : Math.floor(i / (nx * ny));
+    function assignOrgan(unitName, left, back) {
+      let def = organ.units[unitName];
+      for (let guard = 0; def && def.toggle && !split[def.toggle] && guard < 4; guard++) {
+        const to = [].concat(def.into || []).filter(u => u !== '*' && organ.units[u]);
+        if (!to.length) break;
+        unitName = to.find(u => present.has(u)) || to[0];
+        def = organ.units[unitName];
+      }
+      if (!def) def = { name: unitName, order: 95, core: true };
+      const side = def.side || (def.sided ? (left ? 'L' : 'R') : '');
+      const cut = def.bisect && split[def.bisect];
+      let name = typeof def.name === 'function' ? def.name(split) : def.name;
+      if (def.sided) name = `${sideWord[side]} ${name}`;
+      if (cut) name += back ? ', back half' : ', front half';
+      const bump = (def.sided && left ? 1 : 0) + (cut && back ? 2 : 0);
+      return pieceFor(unitName + (def.sided ? side : '') + (cut ? (back ? 'B' : 'F') : ''), name, (def.order || 50) + bump, { side, core: !!def.core, prefer: cut ? frontDir(back ? -1 : 1) : undefined });
+    }
+    // a flat cut is pulled apart square to its face
+    const frontDir = k => { const d = [0, 0, 0]; d[frontAx.a] = frontAx.sign * k; return d; };
     const P = new Uint8Array(N);
     {
-      const cache = unitNames.map(() => [0, 0]);
+      const cache = unitNames.map(() => [0, 0, 0, 0]);
+      // flat cuts go through the middle of each structure, front to back
+      const cutAt = new Map();
+      if (!isBrain) {
+        const sum = new Map();
+        for (let i = 0; i < N; i++) if (solid[i]) {
+          const d = unitDef(unitNames[U[i]]);
+          if (!d || !d.bisect || !split[d.bisect]) continue;
+          const left = coord(i, leftAx.a) * h + origin[leftAx.a] > midLeft === (leftAx.sign > 0) ? 1 : 0, k = U[i] * 2 + left;
+          const r = sum.get(k) || (sum.set(k, [0, 0]), sum.get(k));
+          r[0] += coord(i, frontAx.a); r[1]++;
+        }
+        for (const [k, r] of sum) cutAt.set(k, r[0] / r[1]);
+      }
       for (let i = 0; i < N; i++) if (solid[i]) {
-        const left = origin[0] + (i % nx) * h > midX ? 1 : 0;   // +x is the subject's left
-        P[i] = cache[U[i]][left] || (cache[U[i]][left] = assign(unitNames[U[i]], left));
+        const left = coord(i, leftAx.a) * h + origin[leftAx.a] > midLeft === (leftAx.sign > 0) ? 1 : 0;
+        let back = 0;
+        if (cutAt.size) { const at = cutAt.get(U[i] * 2 + left); if (at !== undefined) back = (coord(i, frontAx.a) - at) * frontAx.sign < 0 ? 1 : 0; }
+        const slot = left * 2 + back;
+        P[i] = cache[U[i]][slot] || (cache[U[i]][slot] = isBrain ? assign(unitNames[U[i]], left) : assignOrgan(unitNames[U[i]], left, back));
       }
     }
 
@@ -280,7 +320,7 @@
             notes.push(`${pieces[id].name} is too small to split off, so it stays with the ${pieces[to].name.toLowerCase()}.`);
           }
           if (to) for (const i of c.cells) P[i] = to;
-          else if (c.cells.length * voxelMl < MIN_PIECE / 10) for (const i of c.cells) { P[i] = 0; solid[i] = 0; F[i] = h; }
+          else if (c.cells.length * voxelMl < MIN_PIECE / 3) for (const i of c.cells) { P[i] = 0; solid[i] = 0; F[i] = h; }
         });
       }
     }
@@ -330,7 +370,8 @@
       }
       return blocked;
     }
-    const sideOf = pieces.map(p => !p || !split.halves ? '' : (/^Left /.test(p.name) ? 'L' : /^Right /.test(p.name) ? 'R' : ''));
+    const sideOf = pieces.map(p => !p ? '' : p.side !== undefined ? p.side : !split.halves ? '' : (/^Left /.test(p.name) ? 'L' : /^Right /.test(p.name) ? 'R' : ''));
+    function isCore(id) { const p = pieces[id]; return p.core !== undefined ? p.core : p.key.startsWith('core'); }
     const direction = new Map();
     const tier = id => Math.floor(pieces[id].order / 10);
     /* cheapest way to pull piece `id` off what is left */
@@ -347,16 +388,18 @@
       }
       let best = null;
       removed[id] = 1;
-      for (const t of tries.sort((p, q) => q.align - p.align).slice(0, 14)) {
+      const wantDir = pieces[id].prefer;
+      for (const t of tries.sort((p, q) => q.align - p.align).filter((t, n) => n < 14 || (wantDir && t.d.every((x, k) => x === wantDir[k])))) {
         t.blocked = sweep(id, t.d, me.lo, me.hi, false);
         t.score = t.blocked / me.size + 0.04 * (1 - t.align);
+        if (pieces[id].prefer && t.d.every((x, k) => x === pieces[id].prefer[k])) t.score -= 0.3;
         if (!best || t.score < best.score) best = t;
       }
       removed[id] = 0;
       return best;
     }
     // the two cores come last and part along the flat midline, so they are never trimmed
-    let waiting = order.filter(id => !pieces[id].key.startsWith('core'));
+    let waiting = order.filter(id => !isCore(id));
     const sequence = [];
     const toDo = waiting.length;
     while (waiting.length) {
@@ -395,7 +438,6 @@
 
     /* ---------- joints and magnets ---------- */
     say(0.82, 'Finding magnet positions');
-    const isCore = id => pieces[id].key.startsWith('core');
     const joints = new Map();   // "a:b" (a removed before b) -> interface points with directions a to b
     const rank = new Map(order.map((id, n) => [id, n]));
     for (let i = 0; i < N; i++) {
@@ -414,6 +456,7 @@
         list.push([c[0], c[1], c[2], dir[0], dir[1], dir[2]]);
       }
     }
+    if (typeof process !== 'undefined' && process.env.KITDEBUG) for (const [k, l] of joints) { const [a, b] = k.split(':').map(Number); console.log('joint', pieces[a].name, '/', pieces[b].name, l.length); }
     const spec = Object.assign({ shape: 'round', dia: 6, w: 10, l: 5, depth: 2, clear: 0.2, turn: 0 }, opts.magnet);
     const wall = opts.wall === undefined ? 1.2 : opts.wall, count = opts.count === undefined ? 2 : opts.count;
     const radius = spec.shape === 'block' ? Math.hypot(spec.w + spec.clear, spec.l + spec.clear) / 2 : (spec.dia + spec.clear) / 2;
@@ -467,6 +510,7 @@
         }
         return bad <= total * 0.015;
       }
+      if (typeof process !== 'undefined' && process.env.KITDEBUG) console.log('  candidates', candidates.length, 'of', list.length, pieces[A].name, '/', pieces[B].name, strict);
       const chosen = [], good = [];
       for (const c of candidates) {
         if (good.length >= 250) break;
@@ -503,7 +547,7 @@
         if (a === id) options.push({ b, list });
       }
       // the brainstem holds together as a column; otherwise the largest joint first
-      const wanted = { medulla: 'pons', pons: 'midbrain' }[pieces[id].key];
+      const wanted = (organ.wanted || {})[pieces[id].key];
       options.sort((p, q) => (pieces[q.b].key === wanted) - (pieces[p.b].key === wanted) || q.list.length - p.list.length);
       if (!options.length) continue;
       let placed = [], partner = options[0];
@@ -527,7 +571,7 @@
     for (let i = 0; i < N; i++) if (P[i] && C[i]) sizes[P[i]].set(C[i], (sizes[P[i]].get(C[i]) || 0) + 1);
     // a colour has to cover a worthwhile amount of the piece to be worth a filament slot
     const allowed = sizes.map(m => new Set([...m].sort((a, b) => b[1] - a[1]).slice(0, maxColours)
-      .filter((x, n) => !n || x[1] * voxelMl >= 500).map(x => x[0])));
+      .filter((x, n) => !n || x[1] * voxelMl >= (organ.minPaint || 500)).map(x => x[0])));
     {
       const keep = new Uint8Array(N), list = [];
       for (let i = 0; i < N; i++) if (P[i]) { if (allowed[P[i]].has(C[i])) keep[i] = C[i]; else list.push(i); }
@@ -552,7 +596,7 @@
     const info = counts();
     const total = info.reduce((s, r) => s + r.size, 0);
     const centre = [0, 1, 2].map(a => origin[a] + h * info.reduce((s, r) => s + r.sum[a], 0) / total);
-    const colourOf = name => (opts.colours && opts.colours[name]) || PAINTS[name];
+    const colourOf = name => (opts.colours && opts.colours[name]) || organ.paints[name];
     const shift = 0.4 * (gap / 2) / h;    // iso offset that leaves `gap` mm between mating faces
     const g = new Float32Array(N);
 
@@ -620,7 +664,7 @@
       });
     }
     say(1, 'Done');
-    return { parts, pieces: list, magnets, notes: [...new Set(notes)], voxel: h, timings };
+    return { organ: organ.key, parts, pieces: list, magnets, notes: [...new Set(notes)], voxel: h, timings };
   }
 
   /* Remove tiny separate shells left over at colour and piece boundaries. */
@@ -646,6 +690,6 @@
     return { v: Float32Array.from(verts), f: Uint32Array.from(faces) };
   }
 
-  root.Kit = { build, classify, PAINTS, DEFAULT_SPLIT };
+  root.Kit = { build, classify, PAINTS, DEFAULT_SPLIT, organs: Organs.organs, detect: Organs.detect };
   if (typeof module !== 'undefined') module.exports = root.Kit;
 })(typeof self !== 'undefined' ? self : this);

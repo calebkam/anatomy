@@ -135,7 +135,7 @@
           shape: m.shape, turn: m.turn, dia: m.dia + m.clear, w: m.w + m.clear, l: m.l + m.clear,
           height: surface ? depth : 2 * depth, n: m.n, u: Cuts.basis(m.n)[0],
           p: surface ? m.p.map((x, a) => x - m.n[a] * depth / 2) : m.p,
-          colour: i === activeMag ? '#ffffff' : result && result.warnings[i] ? '#ff4d3d' : '#f5852a'
+          colour: i === activeMag ? '#ffffff' : result && result.warnings[i] ? '#ff4d3d' : '#3b82ff'
         };
       }));
     }

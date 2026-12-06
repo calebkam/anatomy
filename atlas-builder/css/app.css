@@ -1,20 +1,20 @@
-/* Dark by default with an orange accent, matching Lab Tools. */
+/* Dark by default black with red and blue accents, matching the Anatomy Print platform. */
 :root {
-  --bg: #121316; --panel: #1a1c21; --raise: #23262d; --line: #31353f; --fg: #e9e7e2; --mute: #9a9ca5;
-  --accent: #f5852a; --on-accent: #1b1004; --warn: #f2b84b; --bad: #ef6b5e; --good: #72c48a;
-  --grid: #2b2f38; --edge: #8a8f9c; color-scheme: dark;
+  --bg: #000000; --panel: #0C0C0F; --raise: #15151A; --line: #27272F; --fg: #F4F4F6; --mute: #9C9CA8;
+  --accent: #E5322D; --on-accent: #FFFFFF; --warn: #f2b84b; --bad: #ef6b5e; --good: #72c48a;
+  --grid: #1E1E24; --edge: #8a8f9c; --blue: #3b82ff; color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg: #eef0f2; --panel: #ffffff; --raise: #f3f4f6; --line: #d5d8de; --fg: #1c1e24; --mute: #5f6370;
-    --accent: #c25f0a; --on-accent: #ffffff; --warn: #8a5a00; --bad: #b3261e; --good: #1f7a42;
-    --grid: #cfd3da; --edge: #4d525e; color-scheme: light;
+    --bg: #F5F6FA; --panel: #ffffff; --raise: #F0F1F6; --line: #D9DBE4; --fg: #0A0A0D; --mute: #5f6370;
+    --accent: #C8201B; --on-accent: #ffffff; --warn: #8a5a00; --bad: #b3261e; --good: #1f7a42;
+    --grid: #CDD0DA; --edge: #4d525e; --blue: #1f5fd6; color-scheme: light;
   }
 }
 :root[data-theme="light"] {
-  --bg: #eef0f2; --panel: #ffffff; --raise: #f3f4f6; --line: #d5d8de; --fg: #1c1e24; --mute: #5f6370;
-  --accent: #c25f0a; --on-accent: #ffffff; --warn: #8a5a00; --bad: #b3261e; --good: #1f7a42;
-  --grid: #cfd3da; --edge: #4d525e; color-scheme: light;
+  --bg: #F5F6FA; --panel: #ffffff; --raise: #F0F1F6; --line: #D9DBE4; --fg: #0A0A0D; --mute: #5f6370;
+  --accent: #C8201B; --on-accent: #ffffff; --warn: #8a5a00; --bad: #b3261e; --good: #1f7a42;
+  --grid: #CDD0DA; --edge: #4d525e; --blue: #1f5fd6; color-scheme: light;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -102,4 +102,4 @@ button.on, button[aria-pressed=true].grow, #magPlace[aria-pressed=true] { border
 #kitExplodeRow { margin-top: 8px; }
 #cp-home { font: inherit; text-decoration: none; background: var(--raise); border: 1px solid var(--line); border-radius: 5px; padding: 5px 9px; color: inherit; }
 #cp-home:hover { border-color: var(--accent); }
-.cp-ver { font: 500 11px/1 ui-monospace, Menlo, monospace; color: var(--mute); border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; text-decoration: none; }
+.cp-ver { font: 500 11px/1 ui-monospace, Menlo, monospace; color: var(--blue); border: 1px solid var(--blue); border-radius: 10px; padding: 4px 8px; text-decoration: none; }

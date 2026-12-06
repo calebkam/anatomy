@@ -1,35 +1,47 @@
-/* "Take apart" panel: splits a brain along its own structures (see kit.js). */
+/* "Take apart" panel: splits an organ along its own structures (see kit.js and organs.js). */
 (function (root) {
   'use strict';
   const $ = s => document.querySelector(s);
-  const CATS = ['brain', 'csf'];
-  const TOGGLES = [
-    ['halves', 'Left and right halves'], ['frontal', 'Frontal lobes'], ['parietal', 'Parietal lobes'], ['temporal', 'Temporal lobes'],
-    ['occipital', 'Occipital lobes'], ['cerebellum', 'Cerebellum'], ['brainstem', 'Brainstem from cerebrum'], ['pons', 'Pons from midbrain'], ['medulla', 'Medulla from pons']
-  ];
-  const SCHEME_NAME = { 'White matter': 'White matter and tracts', 'Deep grey matter': 'Basal ganglia', 'Limbic lobe and insula': 'Limbic lobe', 'Ventricles': 'Ventricles and CSF' };
+  const ORGANS = Kit.organs;
 
   const defaults = () => ({ split: Object.assign({}, Kit.DEFAULT_SPLIT), colours: {}, sig: '' });
   const colourOf = (state, name) => {
-    const scheme = Schemes.list.find(s => s.id === 'brain'), group = scheme.groups.find(g => g.name === (SCHEME_NAME[name] || name));
+    const scheme = Schemes.list.find(s => s.id === 'brain'), brain = ORGANS.brain.schemeName;
+    const group = scheme.groups.find(g => g.name === (brain[name] || name));
     return state.kit.colours[name] || (group && state.groupColours['brain/' + group.name]) || Kit.PAINTS[name];
   };
-  const brainIds = (pack, ids) => ids.filter(i => CATS.includes(pack.parts[i].cat) && !/^(tentorium|central canal of spinal)/i.test(pack.parts[i].name));
-  const classify = (pack, i) => {
-    const part = pack.parts[i], group = Schemes.groupOf(Schemes.list.find(s => s.id === 'brain'), part);
-    return Kit.classify(part.name, group && group.name);
+  const partOf = (pack, i) => ({ name: pack.parts[i].name, cat: pack.parts[i].cat });
+  /* Which organ the selection is, and which of its structures go into the kit. */
+  function kitFor(pack, ids) {
+    const key = Kit.detect(ids.map(i => partOf(pack, i)));
+    return key ? { organ: ORGANS[key], ids: ids.filter(i => ORGANS[key].accepts(partOf(pack, i))) } : { organ: null, ids: [] };
+  }
+  const classify = (pack, i, organ) => {
+    const part = partOf(pack, i);
+    if (organ.key !== 'brain') return organ.classify(part);
+    const group = Schemes.groupOf(Schemes.list.find(s => s.id === 'brain'), pack.parts[i]);
+    return organ.classify(part, group && group.name);
   };
 
   /* Show the section only when the selection has something to take apart. */
   function render(state, pack, ids, built) {
-    const brain = brainIds(pack, ids), units = new Set(brain.map(i => classify(pack, i).unit));
-    $('#kitSection').hidden = units.size < 2;
-    if (units.size < 2) return;
+    const sel = kitFor(pack, ids), organ = sel.organ;
+    let show = false;
+    if (organ) {
+      const units = new Set(sel.ids.map(i => classify(pack, i, organ).unit));
+      show = units.size >= 2 || [...units].some(u => organ.units && organ.units[u] && (organ.units[u].bisect || organ.units[u].sided));
+    }
+    $('#kitSection').hidden = !show;
+    if (!show) return;
+    $('#kitTitle').textContent = 'Take apart (' + organ.label.toLowerCase() + ')';
+    $('#kitNote').textContent = organ.key === 'brain'
+      ? "Splits along the brain's own structures, with magnet pockets at the joints. Four colours at most on each piece. Set the magnet size under Magnet pockets, then build; build again after changing it so the flat seats match."
+      : `Splits the ${organ.label.toLowerCase()} along its own structures, with magnet pockets at the joints. Four colours at most on each piece. Set the magnet size under Magnet pockets, then build; build again after changing it so the flat seats match.`;
     const split = state.kit.split;
-    $('#kitSplits').replaceChildren(...TOGGLES.map(([key, label]) => {
+    $('#kitSplits').replaceChildren(...organ.toggles.map(([key, label]) => {
       const box = document.createElement('input');
       box.type = 'checkbox'; box.checked = split[key]; box.id = 'split-' + key;
-      box.disabled = (key === 'pons' || key === 'medulla') && !split.brainstem;
+      box.disabled = !!(organ.dependent && organ.dependent[key] && !split[organ.dependent[key]]);
       box.onchange = () => { split[key] = box.checked; root.TakeApart.onChange(); };
       const row = document.createElement('label'), name = document.createElement('span');
       row.className = 'row'; name.className = 'name'; name.textContent = label;
@@ -64,5 +76,5 @@
     state.kit = out;
   }
 
-  root.TakeApart = { render, restore, defaults, colourOf, brainIds, classify, onChange: null, onColour: null };
+  root.TakeApart = { render, restore, defaults, colourOf, kit: kitFor, classify, onChange: null, onColour: null };
 })(this);

@@ -10,19 +10,19 @@
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
-  --bg:#1A1918; --panel:#232220; --paper:#2B2926; --line:#3A3835; --fg:#ECE8E1; --muted:#9A958B;
-  --accent:#D97757; --accent-soft:rgba(217,119,87,.16); --accent-fg:#1F0E07; color-scheme:dark;
+  --bg:#000000; --panel:#0C0C0F; --paper:#15151A; --line:#27272F; --fg:#F4F4F6; --muted:#9C9CA8;
+  --accent:#E5322D; --blue:#3B82FF; --accent-soft:rgba(229,50,45,.17); --accent-fg:#FFFFFF; color-scheme:dark;
   --ui:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
 }
 :root[data-theme="light"]{
-  --bg:#F0EEE6; --panel:#FAF9F5; --paper:#FFFFFF; --line:#DDD9CC; --fg:#1F1E1D; --muted:#6B665C;
-  --accent:#C15F3C; --accent-soft:rgba(193,95,60,.12); --accent-fg:#FFFFFF; color-scheme:light;
+  --bg:#F5F6FA; --panel:#FFFFFF; --paper:#FFFFFF; --line:#D9DBE4; --fg:#0A0A0D; --muted:#5A5D6B;
+  --accent:#C8201B; --blue:#1F5FD6; --accent-soft:rgba(200,32,27,.10); --accent-fg:#FFFFFF; color-scheme:light;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--ui);padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
 a{color:inherit}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:focus-visible{outline:2px solid var(--blue,var(--accent));outline-offset:2px}
 .wrap{max-width:860px;margin:0 auto;padding-block:20px 56px}
 header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 header .sp{flex:1}
@@ -65,17 +65,23 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first inside each tool. rel = [heading, date, [items]] */
 const LOG = [
   { id: 'site', name: 'Home page', about: 'Landing page for Anatomy Print.', rel: [
+    ['0.3.0', '2026-12-06', ['New black, red and blue colour scheme, shared by every tool.', 'New home page layout: full-width hero line, tools listed in rows under each heading.']],
     ['0.2.0', '2026-12-06', ['The platform is now called Anatomy Print (it was Lab Tools).', 'Tools are grouped: cadaveric preparation and presentation, teaching models, and print.', 'Atlas Builder added.']],
     ['0.1.2a', '2026-11-24', ['Cards for each tool with its version.', 'Shared dark/light theme that is remembered.', 'Changelog page, linked from the footer and from every version chip.', 'Split from the chemistry tools (Molvex), which now live in their own repository.']] ] },
   { id: 'atlas-builder', name: 'Atlas Builder', about: 'Printing anatomical parts for learning and teaching, from male and female anatomical atlases.', rel: [
+    ['0.4.1', '2026-12-06', ['Black, red and blue colour scheme.']],
+    ['0.4.0', '2026-12-06', ['Take-apart kits for the heart and great vessels, the airway and lungs, and the kidneys and bladder, built the same way as the brain kit: the selection decides which kit you get.', 'Heart: aortic arch, descending aorta, pulmonary trunk, vena cavae, atria and ventricles as separate pieces, with valves, papillary muscles and coronary vessels as colours.', 'Airway and lungs: larynx, trachea with main bronchi, and each lung lobe (or whole lungs).', 'Kidneys and bladder: each kidney in front and back halves cut flat so cortex, medulla and pelvis show, with the bladder and ureters.', 'New presets: Respiratory system; Heart and great vessels for the female body.']],
     ['0.3.0', '2026-12-06', ['Joined the platform: shared theme, Home button and version chip.', 'Take-apart brain kit: lobes, hemispheres, cerebellum and brainstem pieces with magnet pockets at the joints and at most four colours per piece; one 3MF per plate.', 'Colour key (CSV): which colour is which part, with a colour name beside each hex code.']],
     ['0.2.0', '2026-12-05', ['Cuts in any direction, resizable magnet pockets, substructure colour schemes.', '3MF colours that Bambu Studio reads.']],
     ['0.1.0', '2026-12-05', ['Select organs and structures from BodyParts3D (male) and HuBMAP (female); default colours by tissue; make solid; multicolour 3MF and STL export.']] ] },
   { id: 'positioning-kit', name: 'Positioning Kit Generator', about: 'Parametric rests for a head or limb lying on its uncut surface.', rel: [
+    ['0.1.3', '2026-12-06', ['Black, red and blue colour scheme.']],
     ['0.1.2a', '2026-11-24', ['Signed-distance models and mesher with a 3D preview; STL and ZIP download.', 'Shared theme, Home button and version chip.']] ] },
   { id: 'brain-matrix', name: 'Brain Matrix Generator', about: 'Fixed-block or sliding-halves brain slicing matrices.', rel: [
+    ['0.1.3', '2026-12-06', ['Black, red and blue colour scheme.']],
     ['0.1.2a', '2026-11-24', ['Coronal, sagittal and axial matrices from specimen size, slice thickness and rod length; STL download.', 'Geometry cuts use a WebAssembly Manifold boolean kernel.', 'Shared theme, Home button and version chip.']] ] },
   { id: 'slicer', name: 'Layerline Slicer', about: 'Draft 3D print slicer for Bambu Lab H2S and P2S and Elegoo Centauri Carbon.', rel: [
+    ['0.1.3', '2026-12-06', ['Black, red and blue colour scheme.']],
     ['0.1.2a', '2026-11-24', ['Load STL, OBJ or 3MF; organic supports; layer-by-layer preview; G-code export with machine start and end code from the vendor profiles.', 'Shared theme, Home button and version chip.']] ] }
 ];
 const $ = s => document.querySelector(s), esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

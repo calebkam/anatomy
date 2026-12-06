@@ -6,8 +6,8 @@
   css.textContent = '.cp-nav{display:flex;align-items:center;gap:6px;margin-left:auto}' +
     '.cp-nav a,.cp-nav button{font:500 12.5px/1 var(--font-ui,var(--ui,var(--sans,system-ui,sans-serif)));height:30px;padding:0 11px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;cursor:pointer;' +
     'color:var(--ink,var(--fg,inherit));background:var(--panel,transparent);border:1px solid var(--line,#444);border-radius:6px}' +
-    '.cp-nav a:hover,.cp-nav button:hover{border-color:var(--accent)}' +
-    '.cp-ver{font:500 11.5px/1 var(--font-mono,var(--mono,ui-monospace,monospace));color:var(--muted);border:1px solid var(--line,#444);border-radius:10px;padding:4px 8px;white-space:nowrap;align-self:center;display:inline-flex}';
+    '.cp-nav a:hover,.cp-nav button:hover{border-color:var(--blue,var(--accent))}' +
+    '.cp-ver{font:500 11.5px/1 var(--font-mono,var(--mono,ui-monospace,monospace));color:var(--blue,var(--muted));border:1px solid var(--blue,var(--line,#444));border-radius:10px;padding:4px 8px;white-space:nowrap;align-self:center;display:inline-flex}';
   document.head.appendChild(css);
   var brand = document.querySelector('.brand');
   if (brand && brand.tagName !== 'A') {

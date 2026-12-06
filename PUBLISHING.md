@@ -2,7 +2,7 @@
 
 1. On github.com choose **New repository**. Name it, for example, `anatomy-print`. Leave "Add a README" unticked.
 2. On the empty repository page choose **uploading an existing file**.
-3. Unzip the download on your computer, open the unzipped folder and drag its **contents** (`index.html`, the `positioning-kit`, `brain-matrix`, `atlas-builder`, `slicer`, `changelog` and `shared` folders and the other files) into the browser window. Folders upload with their files. Do not drag the outer folder itself, because `index.html` must sit at the top of the repository.
+3. Unzip the download on your computer, open the unzipped folder (it is named with the version, for example `anatomy-print-v0.3.0`) and drag its **contents** (`index.html`, the `positioning-kit`, `brain-matrix`, `atlas-builder`, `slicer`, `changelog` and `shared` folders and the other files) into the browser window. Folders upload with their files. Do not drag the outer folder itself, because `index.html` must sit at the top of the repository.
 4. Choose **Commit changes**.
 5. Open **Settings → Pages → Build and deployment**, set Source to "Deploy from a branch", Branch `main`, folder `/ (root)`, and Save.
 6. After a minute or two the site is at `https://<your-user>.github.io/<repo>/`.

@@ -67,8 +67,8 @@
         <p class="note">Closes holes, joins touching structures and widens thin vessels. Build before exporting if the checks below show warnings.</p>
       </section>
       <section id="kitSection" hidden>
-        <h2>Take apart (brain)</h2>
-        <p class="note tight">Splits along the brain's own structures, with magnet pockets at the joints. Four colours at most on each piece. Set the magnet size under Magnet pockets, then build; build again after changing it so the flat seats match.</p>
+        <h2 id="kitTitle">Take apart</h2>
+        <p class="note tight" id="kitNote"></p>
         <div id="kitSplits"></div>
         <div class="buttons"><button class="primary" id="kitBuild">Build take-apart kit</button></div>
         <div id="kitExplodeRow" class="field" hidden><label for="kitExplode">Spread pieces</label><input type="range" id="kitExplode" min="0" max="100" value="35"></div>
@@ -134,6 +134,7 @@
 <script src="js/schemes.js"></script>
 <script src="js/cuts.js"></script>
 <script src="js/colournames.js"></script>
+<script src="js/organs.js"></script>
 <script src="js/kit.js"></script>
 <script src="js/takeapart.js"></script>
 <script src="js/tools.js"></script>

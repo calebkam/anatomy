@@ -267,8 +267,8 @@
       else say(`${plural(colours, 'filament colour')}${colours > 4 ? ': more than one 4-slot AMS holds. Share colours or fuse into one.' : '.'}`, colours > 4 ? 'warn' : 'note');
       if (built && built.kit) {
         say(`Surfaces are closed. About ${built.ml.toFixed(0)} mL of solid volume before infill. Detail size ${built.voxel.toFixed(2)} mm.`, 'good');
-        const extra = ids.length - TakeApart.brainIds(pack, ids).length;
-        if (extra) say(`${plural(extra, 'structure')} outside the brain left out of the kit.`, 'warn');
+        const sel = TakeApart.kit(pack, ids), extra = ids.length - sel.ids.length;
+        if (extra && sel.organ) say(`${plural(extra, 'structure')} outside the ${sel.organ.label.toLowerCase()} left out of the kit.`, 'warn');
       } else if (built) {
         say('Solid built: surfaces are closed.', 'good');
         if (built.voxel > state.voxel * 1.05) say(`Detail size raised to ${built.voxel.toFixed(2)} mm to fit in memory.`, 'warn');
@@ -380,7 +380,7 @@
 
   /* ---------- take-apart kit ---------- */
   async function buildKit() {
-    const ids = TakeApart.brainIds(pack, selectedIndices());
+    const sel = TakeApart.kit(pack, selectedIndices()), ids = sel.ids, organ = sel.organ;
     if (!ids.length) return;
     stopWorker();
     const mine = ++version;
@@ -390,7 +390,7 @@
       if (mine !== version) return;
       const spec = state.spec, count = +$('#magCount').value;
       // same inputs as last time: keep the magnets as the user left them
-      const sig = JSON.stringify([state.pack, set().slice().sort(), state.scale, state.rot, state.thicken, state.kit.split, spec, count, state.wall]);
+      const sig = JSON.stringify([organ.key, state.pack, set().slice().sort(), state.scale, state.rot, state.thicken, state.kit.split, spec, count, state.wall]);
       const kept = sig === state.kit.sig && state.magnets.some(m => m.kind === 'joint');
       worker = new Worker('js/kit.worker.js');
       renderChecks();
@@ -429,8 +429,8 @@
       };
       worker.onerror = () => { stopWorker(); status('The kit builder stopped, probably out of memory. Try a smaller scale.', 'bad'); renderChecks(); };
       worker.postMessage({
-        items: r.meshes.map(m => Object.assign({ v: m.v, f: m.f.slice() }, TakeApart.classify(pack, m.id))),
-        opts: { split: state.kit.split, offset: state.thicken, maxVoxels: memory, magnet: spec, count, wall: state.wall }
+        items: r.meshes.map(m => Object.assign({ v: m.v, f: m.f.slice() }, TakeApart.classify(pack, m.id, organ))),
+        opts: { organ: organ.key, left: Core.orient(1, 0, 0, state.rot), anterior: Core.orient(0, 0, 1, state.rot), split: state.kit.split, offset: state.thicken, maxVoxels: memory, magnet: spec, count, wall: state.wall }
       });
     } catch (err) {
       stopWorker(); status(err.message, 'bad'); renderChecks();

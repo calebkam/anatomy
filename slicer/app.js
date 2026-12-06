@@ -90,7 +90,7 @@ function buildBed() {
   for (i = 0; i <= BED[0]; i += 10) pts.push(i, 0, 0, i, BED[1], 0);
   for (i = 0; i <= BED[1]; i += 10) pts.push(0, i, 0, BED[0], i, 0);
   var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); bedGroup.add(new T.LineSegments(g, new T.LineBasicMaterial({ color: dark ? 0x35322f : 0xc3bdae })));
-  var o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, BED[0], 0, 0, BED[0], BED[1], 0, 0, BED[1], 0, 0, 0, 0], 3)); bedGroup.add(new T.Line(o, new T.LineBasicMaterial({ color: new T.Color(css('--accent') || '#D97757') })));
+  var o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, BED[0], 0, 0, BED[0], BED[1], 0, 0, BED[1], 0, 0, 0, 0], 3)); bedGroup.add(new T.Line(o, new T.LineBasicMaterial({ color: new T.Color(css('--accent') || '#E5322D') })));
   var v = []; [[0, 0], [BED[0], 0], [BED[0], BED[1]], [0, BED[1]]].forEach(function (p) { v.push(p[0], p[1], 0, p[0], p[1], BH); });
   v.push(0, 0, BH, BED[0], 0, BH, BED[0], 0, BH, BED[0], BED[1], BH, BED[0], BED[1], BH, 0, BED[1], BH, 0, BED[1], BH, 0, 0, BH);
   var vg = new T.BufferGeometry(); vg.setAttribute('position', new T.Float32BufferAttribute(v, 3)); bedGroup.add(new T.LineSegments(vg, new T.LineBasicMaterial({ color: dark ? 0x4a4642 : 0xb5ae9d, transparent: true, opacity: 0.6 })));

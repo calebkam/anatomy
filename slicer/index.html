@@ -11,16 +11,16 @@
 <script src="../shared/versions.js"></script>
 <style>
 :root{
-  --bg:#1A1918; --panel:#232220; --paper:#2B2926; --line:#3A3835; --fg:#ECE8E1; --muted:#9A958B;
-  --accent:#D97757; --accent-soft:rgba(217,119,87,.16); --accent-fg:#1F0E07;
-  --stage:#151413; --warn:#E6A33D; --danger:#F27C71; --good:#6CCB8A;
+  --bg:#000000; --panel:#0C0C0F; --paper:#15151A; --line:#27272F; --fg:#F4F4F6; --muted:#9C9CA8;
+  --accent:#E5322D; --blue:#3B82FF; --accent-soft:rgba(229,50,45,.17); --accent-fg:#FFFFFF;
+  --stage:#050507; --warn:#E6A33D; --danger:#F27C71; --good:#6CCB8A;
   --ui:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
   color-scheme:dark;
 }
 :root[data-theme="light"]{
-  --bg:#F0EEE6; --panel:#FAF9F5; --paper:#FFFFFF; --line:#DDD9CC; --fg:#1F1E1D; --muted:#6B665C;
-  --accent:#C15F3C; --accent-soft:rgba(193,95,60,.12); --accent-fg:#FFFFFF;
-  --stage:#E4E0D5; --warn:#B26A00; --danger:#B83227; --good:#1F7A3D; color-scheme:light;
+  --bg:#F5F6FA; --panel:#FFFFFF; --paper:#FFFFFF; --line:#D9DBE4; --fg:#0A0A0D; --muted:#5A5D6B;
+  --accent:#C8201B; --blue:#1F5FD6; --accent-soft:rgba(200,32,27,.10); --accent-fg:#FFFFFF;
+  --stage:#E6E8F0; --warn:#B26A00; --danger:#B83227; --good:#1F7A3D; color-scheme:light;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -28,7 +28,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 var(--ui);padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+:focus-visible{outline:2px solid var(--blue,var(--accent));outline-offset:1px}
 #shell{height:100%;min-height:640px;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
 .brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}

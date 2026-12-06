@@ -57,3 +57,69 @@ test('structure names are sorted into kit units', () => {
   assert.strictEqual(Kit.classify('Corpus callosum', 'White matter and tracts').unit, 'core');
   assert.strictEqual(Kit.classify('White matter of cerebral hemisphere', 'White matter and tracts').unit, 'white');
 });
+
+test('each organ recognises its own structures', () => {
+  const O = require('../js/organs.js');
+  const parts = (cat, ...names) => names.map(name => ({ cat, name }));
+  assert.strictEqual(O.detect(parts('heart', 'Wall of left atrium', 'Wall of ventricle').concat(parts('artery', 'Ascending aorta'))), 'cardio');
+  assert.strictEqual(O.detect(parts('lung', 'Upper lobe of right lung').concat(parts('airway', 'Trachea'))), 'respiratory');
+  assert.strictEqual(O.detect(parts('kidney', 'Right kidney').concat(parts('urinary', 'Urinary bladder'))), 'renal');
+  assert.strictEqual(O.detect(parts('brain', 'Pons')), 'brain');
+  const c = O.organs.cardio, r = O.organs.respiratory, k = O.organs.renal;
+  assert.strictEqual(c.classify({ cat: 'heart', name: 'Left cardiac atrium' }).unit, 'la');
+  assert.strictEqual(c.classify({ cat: 'vein', name: 'Superior vena cava' }).unit, 'svc');
+  assert.strictEqual(c.classify({ cat: 'artery', name: 'Circumflex branch of left coronary artery' }).unit, 'coronary');
+  assert.strictEqual(c.classify({ cat: 'artery', name: 'Anterior descending branch of left pulmonary artery' }).unit, 'pulmonary');
+  assert.strictEqual(r.classify({ cat: 'lung', name: 'Upper lobe of left lung' }).unit, 'lupper');
+  assert.strictEqual(r.classify({ cat: 'lung', name: 'Middle lobe of lung' }).unit, 'rmid');
+  assert.strictEqual(r.classify({ cat: 'lung', name: 'Right Medial Basal Bronchopulmonary Segment' }).unit, 'rlower');
+  assert.strictEqual(r.classify({ cat: 'lung', name: 'Left Lateral Basal Bronchopulmonary Segment' }).unit, 'llower');
+  assert.strictEqual(r.classify({ cat: 'lung', name: 'Inferior lingular bronchopulmonary segment' }).unit, 'lupper');
+  assert.strictEqual(r.classify({ cat: 'lung', name: 'Right Lateral Bronchopulmonary Segment' }).unit, 'rmid');
+  assert.strictEqual(r.classify({ cat: 'airway', name: 'Left main bronchus' }).unit, 'airway');
+  assert.strictEqual(r.classify({ cat: 'airway', name: 'Right apical segmental bronchial tree' }).unit, 'bronchi');
+  assert.strictEqual(k.classify({ cat: 'urinary', name: 'Minor calyx' }).paint, 'Renal pelvis');
+  assert.strictEqual(k.classify({ cat: 'urinary', name: 'Right ureter' }).unit, 'ureter');
+  assert.strictEqual(k.classify({ cat: 'urinary', name: 'Right ureteral orifice' }).unit, 'bladder');
+});
+
+test('kidneys come apart front and back, with magnets between the halves', () => {
+  // two kidneys either side of the midline and a bladder below; the front of the body is -y
+  const items = [
+    item([-30, 0, 70], 16, 'kidney', 'Kidney'), item([30, 0, 70], 16, 'kidney', 'Kidney'), item([0, 0, 15], 14, 'bladder', 'Bladder')
+  ];
+  const r = Kit.build(items, { organ: 'renal', voxel: 1, anterior: [0, -1, 0] });
+  assert.deepStrictEqual(r.pieces.map(p => p.name).sort(), ['Bladder and ureters', 'Left kidney, back half', 'Left kidney, front half', 'Right kidney, back half', 'Right kidney, front half']);
+  for (const p of r.parts) assert.strictEqual(Core.openEdges(p.f), 0, p.name);
+  assert.ok(r.magnets.some(m => m.joint.some(n => /front half/.test(n)) && m.joint.some(n => /back half/.test(n))));
+  const whole = Kit.build(items, { organ: 'renal', voxel: 1, split: { kidneyhalves: false } });
+  assert.deepStrictEqual(whole.pieces.map(p => p.name).sort(), ['Bladder and ureters', 'Left kidney', 'Right kidney']);
+});
+
+test('lobes switch off into whole lungs, and loose bits join the nearest piece', () => {
+  const items = [
+    item([-40, 0, 60], 20, 'rupper', 'Upper lobe'), item([-40, 0, 20], 20, 'rlower', 'Lower lobe'),
+    item([40, 0, 60], 20, 'lupper', 'Upper lobe'), item([40, 0, 20], 20, 'llower', 'Lower lobe'),
+    item([0, 0, 50], 9, 'airway', 'Trachea and main bronchi')
+  ];
+  const lobes = Kit.build(items, { organ: 'respiratory', voxel: 1 });
+  assert.ok(['Left lower lobe', 'Left upper lobe', 'Right lower lobe', 'Right upper lobe'].every(n => lobes.pieces.some(p => p.name === n)));
+  const whole = Kit.build(items, { organ: 'respiratory', voxel: 1, split: { lobes: false } });
+  assert.deepStrictEqual(whole.pieces.map(p => p.name).sort(), ['Left lung', 'Right lung', 'Trachea and main bronchi']);
+  // the lung keeps both lobe colours
+  assert.strictEqual(whole.pieces.find(p => p.name === 'Right lung').colours.length, 2);
+});
+
+test('heart chambers, vessels and join-only structures', () => {
+  const items = [
+    item([0, 0, 40], 24, 'ventricle', 'Ventricular wall'), item([-20, 0, 70], 14, 'ra', 'Right atrium'), item([20, 0, 70], 14, 'la', 'Left atrium'),
+    item([0, 0, 92], 10, 'arch', 'Aorta'), Object.assign(item([0, 0, 40], 5, 'valve', 'Valves'), { over: true }), item([300, 300, 300], 4, 'coronary', 'Coronary arteries')
+  ];
+  const r = Kit.build(items, { organ: 'cardio', voxel: 1 });
+  assert.deepStrictEqual(r.pieces.map(p => p.name).sort(), ['Aortic arch and ascending aorta', 'Left atrium', 'Right atrium', 'Ventricles']);
+  // the leaflets are coloured inside the ventricle piece; a coronary branch touching nothing is dropped
+  assert.ok(r.parts.some(p => p.name === 'Valves'));
+  assert.ok(!r.parts.some(p => p.name === 'Coronary arteries'));
+  const merged = Kit.build(items, { organ: 'cardio', voxel: 1, split: { vessels: false, atria: false } });
+  assert.deepStrictEqual(merged.pieces.map(p => p.name), ['Ventricles']);
+});
