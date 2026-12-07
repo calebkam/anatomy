@@ -1,4 +1,4 @@
-/* One place for every version number. Bump a tool's number when you change that tool, and "site" when you change the home page.
+/* One place for every version number. "site" is the platform version: it is the number on the zip and the home page chip and is shown inside every tool. The per-tool numbers are kept for the changelog and the VERSION.txt files.
    Keys match the folder names. Everything was at 0.1.2a on 24 Nov 2026; Atlas Builder and the home page were added in December 2026. */
 window.CP_VERSIONS = {
   site: '0.5.0',

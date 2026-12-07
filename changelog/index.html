@@ -66,13 +66,13 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first inside each tool. rel = [heading, date, [items]] */
 const LOG = [
   { id: 'site', name: 'Home page', about: 'Landing page for Anatomy Print.', rel: [
-    ['0.5.0', '2026-12-07', ['Status chips on the tool cards: Stable, Beta (yellow) and In development (red) in place of Open.', 'Version numbers no longer shown on the tool cards or inside the tools; they stay in the changelog.', 'Brain favicon on every page.']],
+    ['0.5.0', '2026-12-07', ['Every tool now shows the platform version (the number on the zip and the home page) instead of its own.', 'Status chips on the tool cards: Stable, Beta (yellow) and In development (red) in place of Open.', 'Version numbers no longer shown on the tool cards; per-tool numbers stay in the changelog.', 'Brain favicon on every page.']],
     ['0.4.0', '2026-12-07', ['Atlas Builder description now mentions common pathologies.']],
     ['0.3.0', '2026-12-06', ['New black, red and blue colour scheme, shared by every tool.', 'New home page layout: full-width hero line, tools listed in rows under each heading.']],
     ['0.2.0', '2026-12-06', ['The platform is now called Anatomy Print (it was Lab Tools).', 'Tools are grouped: cadaveric preparation and presentation, teaching models, and print.', 'Atlas Builder added.']],
     ['0.1.2a', '2026-11-24', ['Cards for each tool with its version.', 'Shared dark/light theme that is remembered.', 'Changelog page, linked from the footer and from every version chip.', 'Split from the chemistry tools (Molvex), which now live in their own repository.']] ] },
   { id: 'atlas-builder', name: 'Atlas Builder', about: 'Printing anatomical parts for learning and teaching, from male and female anatomical atlases.', rel: [
-    ['0.6.0', '2026-12-07', ['Heart: new switch to keep the right heart (atrium and ventricle) and the left heart together as two pieces, with magnets at the septum.', 'New presets: Kidneys, and Bladder and ureters, so the kidneys can be viewed, edited and built on their own.', 'Dropdown lists now set their own text and background colours so every option is readable.', 'Brain favicon; version chip removed from the tool.']],
+    ['0.6.0', '2026-12-07', ['Heart: new switch to keep the right heart (atrium and ventricle) and the left heart together as two pieces, with magnets at the septum.', 'New presets: Kidneys, and Bladder and ureters, so the kidneys can be viewed, edited and built on their own.', 'Dropdown lists now set their own text and background colours so every option is readable.', 'Brain favicon; shows the platform version.']],
     ['0.5.0', '2026-12-07', ['Common pathologies for the four take-apart organ systems, five each: brain (glioblastoma, meningioma, metastases, ischaemic stroke, subdural haematoma), heart and vessels (myocardial infarction, coronary atherosclerosis, thoracic aortic aneurysm, pulmonary embolism, aortic valve calcification), lungs (carcinoma, lobar pneumonia, tuberculosis, emphysematous bullae, metastases), kidneys and bladder (renal cell carcinoma, simple cyst, staghorn calculus, polycystic kidney disease, bladder carcinoma).', 'Each lesion has its own colour, real-life size in millimetres that follows the print scale, and a switch for whether it comes off as its own piece with a magnet pocket.', 'Click the organ to move a lesion; the colour key lists the pathology colours too.']],
     ['0.4.1', '2026-12-06', ['Black, red and blue colour scheme.']],
     ['0.4.0', '2026-12-06', ['Take-apart kits for the heart and great vessels, the airway and lungs, and the kidneys and bladder, built the same way as the brain kit: the selection decides which kit you get.', 'Heart: aortic arch, descending aorta, pulmonary trunk, vena cavae, atria and ventricles as separate pieces, with valves, papillary muscles and coronary vessels as colours.', 'Airway and lungs: larynx, trachea with main bronchi, and each lung lobe (or whole lungs).', 'Kidneys and bladder: each kidney in front and back halves cut flat so cortex, medulla and pelvis show, with the bladder and ureters.', 'New presets: Respiratory system; Heart and great vessels for the female body.']],
@@ -80,15 +80,15 @@ const LOG = [
     ['0.2.0', '2026-12-05', ['Cuts in any direction, resizable magnet pockets, substructure colour schemes.', '3MF colours that Bambu Studio reads.']],
     ['0.1.0', '2026-12-05', ['Select organs and structures from BodyParts3D (male) and HuBMAP (female); default colours by tissue; make solid; multicolour 3MF and STL export.']] ] },
   { id: 'positioning-kit', name: 'Positioning Kit Generator', about: 'Parametric rests for a head or limb lying on its uncut surface.', rel: [
-    ['0.1.4', '2026-12-07', ['Brain favicon; version chip removed from the tool.']],
+    ['0.1.4', '2026-12-07', ['Brain favicon; shows the platform version.']],
     ['0.1.3', '2026-12-06', ['Black, red and blue colour scheme.']],
     ['0.1.2a', '2026-11-24', ['Signed-distance models and mesher with a 3D preview; STL and ZIP download.', 'Shared theme, Home button and version chip.']] ] },
   { id: 'brain-matrix', name: 'Brain Matrix Generator', about: 'Fixed-block or sliding-halves brain slicing matrices.', rel: [
-    ['0.1.4', '2026-12-07', ['Brain favicon; version chip removed from the tool.']],
+    ['0.1.4', '2026-12-07', ['Brain favicon; shows the platform version.']],
     ['0.1.3', '2026-12-06', ['Black, red and blue colour scheme.']],
     ['0.1.2a', '2026-11-24', ['Coronal, sagittal and axial matrices from specimen size, slice thickness and rod length; STL download.', 'Geometry cuts use a WebAssembly Manifold boolean kernel.', 'Shared theme, Home button and version chip.']] ] },
   { id: 'slicer', name: 'Layerline Slicer', about: 'Draft 3D print slicer for Bambu Lab H2S and P2S and Elegoo Centauri Carbon.', rel: [
-    ['0.1.4', '2026-12-07', ['Brain favicon; version chip removed from the tool.']],
+    ['0.1.4', '2026-12-07', ['Brain favicon; shows the platform version.']],
     ['0.1.3', '2026-12-06', ['Black, red and blue colour scheme.']],
     ['0.1.2a', '2026-11-24', ['Load STL, OBJ or 3MF; organic supports; layer-by-layer preview; G-code export with machine start and end code from the vendor profiles.', 'Shared theme, Home button and version chip.']] ] }
 ];
