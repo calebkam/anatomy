@@ -29,6 +29,7 @@ header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 header .sp{flex:1}
 .btn{height:30px;padding:0 12px;display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--paper);border-radius:6px;cursor:pointer;color:inherit;font:inherit;font-size:13px;text-decoration:none}
 .btn:hover{border-color:var(--accent)}
+#home{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600;padding:0 14px;height:32px;gap:7px;border-radius:7px}#home:hover{filter:brightness(1.12)}
 h1{margin:40px 0 8px;font-size:clamp(26px,4.5vw,36px);line-height:1.15;letter-spacing:-.02em;font-weight:600}
 .lead{margin:0 0 22px;color:var(--muted);max-width:62ch}
 .filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 26px}
@@ -45,6 +46,7 @@ section.tool>h2{display:flex;align-items:baseline;gap:10px;margin:0 0 4px;font-s
 .rel ul{margin:0;padding-left:18px;color:var(--fg)}
 .rel li{margin:2px 0;font-size:14px}
 .rel li::marker{color:var(--muted)}
+.tag{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:1px 7px;margin-right:8px;white-space:nowrap}
 .note{color:var(--muted);font-size:13px;border:1px dashed var(--line);border-radius:8px;padding:10px 12px;margin:0 0 24px}
 footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 </style>
@@ -52,13 +54,13 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 <body>
 <div class="wrap">
   <header>
-    <a class="btn" href="../" id="home">&larr; Home</a>
+    <a class="btn" href="../" id="home"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-6h4v6"/></svg>Home</a>
     <span class="sp"></span>
     <span id="cp-version" style="font:500 11.5px/1 ui-monospace,monospace;color:var(--blue,#3b82f6);border:1px solid var(--blue,#3b82f6);border-radius:10px;padding:4px 8px;margin-right:8px"></span>
     <button class="btn" id="theme" type="button">Light mode</button>
   </header>
   <h1>Changelog</h1>
-  <p class="lead">What each tool does and has gained so far.</p>
+  <p class="lead">What has changed on Anatomy Print, newest first.</p>
   <div class="filters" id="filters" role="group" aria-label="Show"></div>
   <div id="log"></div>
   <section class="tool" id="convention"><h2>Version numbers</h2><p class="about">Format <code>major.feature.minor</code> with an optional trailing letter, for example <code>1.4.2c</code>.</p><div class="rel"><ul>
@@ -66,32 +68,50 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
     <li><b>Second number:</b> a new feature within a major version.</li>
     <li><b>Third number:</b> a minor change or a fix.</li>
     <li><b>Letter</b> straight after the third number, no dot, starting at <code>a</code>: a trivial fix such as an extremely minor bug, a typo or a cosmetic change.</li></ul></div></section>
-  <footer>Version numbers live in <code>shared/versions.js</code>. Add a new entry at the top of <code>LOG</code> in this page when you change a tool. The platform version (<code>site</code>) is the one on the zip.</footer>
+  <footer>Add a new release at the top of <code>REL</code> in this page when you change something.</footer>
 </div>
 <script>
-/* Newest release first inside each tool. rel = [heading, date, [items]] */
-const LOG = [
-  { id: 'site', name: 'Anatomy Print (platform)', about: 'The platform version is the one on the zip and the home page chip, and is shown inside every tool.', rel: [
-    ['0.1.0', '2026-12-07', ['First consolidated release: home page, four tools, shared theme and changelog.', 'Black, red and blue colour scheme with a light mode that is remembered, and a brain favicon on every page.', 'Home page with a full-width hero line, tools grouped by use, and status chips (Stable, Beta, In development).', 'Every tool shows the platform version in its header.']] ] },
-  { id: 'atlas-builder', name: 'Atlas Builder', about: 'Printing anatomical parts for learning and teaching, from male and female anatomical atlases.', rel: [
-    ['0.1.0', '2026-12-07', ['Select organs and structures from BodyParts3D (male) and HuBMAP (female); default colours by tissue; colour by region; make solid.', 'Cuts in any direction, resizable magnet pockets, substructure colour schemes.', 'Multicolour 3MF that Bambu Studio reads, STL export, and a colour key (CSV) with colour names.', 'Take-apart kits with magnet pockets at the joints and at most four colours per piece: brain, heart and great vessels (with an option for right heart and left heart), airway and lungs, kidneys and bladder.', 'Presets for kidneys alone and for the bladder and ureters.', 'Five common pathologies for each kit organ system, with their own colour, real-life size, optional removable piece and click-to-place.', 'Smoother meshes after cutting: separate structures are voxelised on their own grids so the requested resolution is kept, stronger smoothing with finer decimation, and flat cut faces between halves.']] ] },
-  { id: 'positioning-kit', name: 'Positioning Kit Generator', about: 'Parametric rests for a head or limb lying on its uncut surface.', rel: [
-    ['0.1.0', '2026-12-07', ['Signed-distance models and mesher with a 3D preview; STL and ZIP download.', 'Shared theme, Home button and version chip.']] ] },
-  { id: 'brain-matrix', name: 'Brain Matrix Generator', about: 'Fixed-block or sliding-halves brain slicing matrices.', rel: [
-    ['0.1.0', '2026-12-07', ['Coronal, sagittal and axial matrices from specimen size, slice thickness and rod length; STL download.', 'Geometry cuts use a WebAssembly Manifold boolean kernel.', 'Shared theme, Home button and version chip.']] ] },
-  { id: 'slicer', name: 'Layerline Slicer', about: 'Draft 3D print slicer for Bambu Lab H2S and P2S and Elegoo Centauri Carbon.', rel: [
-    ['0.1.0', '2026-12-07', ['Load STL, OBJ or 3MF; organic supports; layer-by-layer preview; G-code export with machine start and end code from the vendor profiles.', 'Shared theme, Home button and version chip.']] ] }
+/* Newest release first. One list for the whole site: rel = [version, date, [[tool, text], ...]] */
+const SITE = 'Site', AB = 'Atlas Builder', PK = 'Positioning Kit Generator', BM = 'Brain Matrix Generator', SL = 'Layerline Slicer';
+const REL = [
+  ['0.1.1a', '2026-12-07', [
+    [SITE, 'The line under the headline on the home page now scales with the width of the window.'],
+    [SITE, 'The Home button in every tool and in the changelog is now a filled red button with a house icon.'],
+    [SITE, 'Removed the Source on GitHub link.'],
+    [SITE, 'The icon on the home page is now the brain favicon, with red and blue accents from the colour scheme.'],
+    [SITE, 'Changelog is now one list of releases, newest first.'],
+    [SL, 'Promoted to Stable.'],
+    [AB, 'Now marked In development.']]],
+  ['0.1.1', '2026-12-07', [
+    [AB, 'Fixed Build solid, and so Add cut, which stopped working outside the take-apart kit in 0.1.0.'],
+    [SITE, 'Every page, including the changelog, shows the version in its header.']]],
+  ['0.1.0', '2026-12-07', [
+    [SITE, 'First consolidated release: home page, four tools, shared theme and changelog.'],
+    [SITE, 'Black, red and blue colour scheme with a light mode that is remembered, and a brain favicon on every page.'],
+    [SITE, 'Home page with a full-width hero line, tools grouped by use, and status chips (Stable, Beta, In development).'],
+    [AB, 'Select organs and structures from BodyParts3D (male) and HuBMAP (female); default colours by tissue; colour by region; make solid.'],
+    [AB, 'Cuts in any direction, resizable magnet pockets, substructure colour schemes.'],
+    [AB, 'Multicolour 3MF that Bambu Studio reads, STL export, and a colour key (CSV) with colour names.'],
+    [AB, 'Take-apart kits with magnet pockets at the joints and at most four colours per piece: brain, heart and great vessels (with an option for right heart and left heart), airway and lungs, kidneys and bladder.'],
+    [AB, 'Presets for kidneys alone and for the bladder and ureters.'],
+    [AB, 'Five common pathologies for each kit organ system, with their own colour, real-life size, optional removable piece and click-to-place.'],
+    [AB, 'Smoother meshes after cutting: separate structures are voxelised on their own grids so the requested resolution is kept, stronger smoothing with finer decimation, and flat cut faces between halves.'],
+    [PK, 'Signed-distance models and mesher with a 3D preview; STL and ZIP download.'],
+    [BM, 'Coronal, sagittal and axial matrices from specimen size, slice thickness and rod length; STL download.'],
+    [BM, 'Geometry cuts use a WebAssembly Manifold boolean kernel.'],
+    [SL, 'Load STL, OBJ or 3MF; organic supports; layer-by-layer preview; G-code export with machine start and end code from the vendor profiles.']]]
 ];
+const TOOLS = [SITE, AB, PK, BM, SL];
 const $ = s => document.querySelector(s), esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let show = 'all';
 function render() {
-  $('#log').innerHTML = LOG.filter(t => show === 'all' || t.id === show).map(t => {
-    const v = (window.CP_VERSIONS || {})[t.id];
-    return '<section class="tool"><h2>' + esc(t.name) + (v ? '<span class="cur">' + esc(window.cpVer ? window.cpVer(v) : v) + '</span>' : '') + '</h2><p class="about">' + esc(t.about) + '</p>' +
-      t.rel.map(r => '<div class="rel"><h3>' + esc(r[0]) + '<time>' + esc(r[1]) + '</time></h3><ul>' + r[2].map(i => '<li>' + esc(i) + '</li>').join('') + '</ul></div>').join('') + '</section>';
+  $('#log').innerHTML = REL.map(r => {
+    const items = r[2].filter(i => show === 'all' || i[0] === show);
+    if (!items.length) return '';
+    return '<div class="rel"><h3>' + esc(window.cpVer ? window.cpVer(r[0]) : r[0]) + '<time>' + esc(r[1]) + '</time></h3><ul>' + items.map(i => '<li><span class="tag">' + esc(i[0]) + '</span>' + esc(i[1]) + '</li>').join('') + '</ul></div>';
   }).join('');
 }
-$('#filters').innerHTML = [['all', 'All']].concat(LOG.map(t => [t.id, t.name])).map(f => '<button type="button" data-f="' + f[0] + '" aria-pressed="' + (f[0] === show) + '">' + esc(f[1]) + '</button>').join('');
+$('#filters').innerHTML = ['all'].concat(TOOLS).map(f => '<button type="button" data-f="' + esc(f) + '" aria-pressed="' + (f === show) + '">' + esc(f === 'all' ? 'All' : f) + '</button>').join('');
 $('#filters').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; show = b.dataset.f; document.querySelectorAll('#filters button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); });
 render();
 if (!window.CPTheme) { const R = document.documentElement; R.dataset.theme = 'dark'; window.CPTheme = { get: () => R.dataset.theme, toggle() { R.dataset.theme = R.dataset.theme === 'dark' ? 'light' : 'dark'; window.dispatchEvent(new Event('cp-theme')); } }; }

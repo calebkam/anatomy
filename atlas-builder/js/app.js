@@ -357,7 +357,6 @@
         stopWorker();
         if (e.data.error) { status(`Could not build the solid: ${e.data.error}. Try a larger detail size.`, 'bad'); renderChecks(); return; }
         const res = e.data.result;
-        res.notes.push(...lesions.notes);
         const meshes = res.meshes.map(m => Object.assign({ v: m.v, f: m.f }, info.get(m.key)));
         if (!meshes.length) { status('Nothing left to print at this detail size. Increase thickening.', 'warn'); renderChecks(); return; }
         built = { meshes, voxel: res.voxel, pieces: res.pieces, ml: meshes.reduce((s, m) => s + Math.abs(Core.volume(m.v, m.f)), 0) / 1000 };
@@ -409,6 +408,7 @@
         if (e.data.error) { status(`Could not build the kit: ${e.data.error}.`, 'bad'); renderChecks(); return; }
         const res = e.data.result;
         if (!res.parts.length) { status('Nothing left to print at this size.', 'warn'); renderChecks(); return; }
+        res.notes.push(...lesions.notes);
         const meshes = res.parts.map(p => ({
           v: p.v, f: p.f, piece: p.piece, paint: p.name, colour: TakeApart.colourOf(state, p.name), name: `${res.pieces[p.piece].name}, ${p.name.toLowerCase()}`
         }));
