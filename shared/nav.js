@@ -23,12 +23,4 @@
     n.innerHTML = '<a href="' + home + '" id="cp-home">\u2190 Home</a><button type="button" id="cp-theme-btn" title="Switch dark / light">Theme</button>';
     host.appendChild(n); n.querySelector('button').addEventListener('click', function () { window.CPTheme.toggle(); });
   }
-  /* version chip, taken from shared/versions.js using this page's folder name */
-  var parts = location.pathname.split('/').filter(Boolean), id = parts[parts.length - 1] === 'index.html' ? parts[parts.length - 2] : parts[parts.length - 1];
-  var ver = window.CP_VERSIONS && window.CP_VERSIONS[id];
-  if (ver) {
-    var chip = document.createElement('a'); chip.className = 'cp-ver'; chip.id = 'cp-version'; chip.href = new URL('../changelog/', location.href).href; chip.style.textDecoration = 'none'; chip.textContent = window.cpVer(ver); chip.title = 'Version ' + ver + ' \u00b7 see the changelog';
-    var anchor = document.getElementById('b-theme') || document.getElementById('cp-theme-btn');
-    if (anchor) anchor.insertAdjacentElement('afterend', chip);
-  }
 })();

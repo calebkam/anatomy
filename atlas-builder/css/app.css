@@ -109,3 +109,4 @@ button.on, button[aria-pressed=true].grow, #magPlace[aria-pressed=true] { border
 #pathList .path .name { font-weight: 600; margin-bottom: 2px; }
 #pathList .path input[type=range] { width: 100%; }
 .field select#pathSelect { flex: 1; min-width: 0; }
+select option { background: var(--panel); color: var(--fg); }

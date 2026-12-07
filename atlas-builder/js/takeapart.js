@@ -41,7 +41,8 @@
     $('#kitSplits').replaceChildren(...organ.toggles.map(([key, label]) => {
       const box = document.createElement('input');
       box.type = 'checkbox'; box.checked = split[key]; box.id = 'split-' + key;
-      box.disabled = !!(organ.dependent && organ.dependent[key] && !split[organ.dependent[key]]);
+      const dep = organ.dependent && organ.dependent[key];
+      box.disabled = !!dep && (dep[0] === '!' ? !!split[dep.slice(1)] : !split[dep]);
       box.onchange = () => { split[key] = box.checked; root.TakeApart.onChange(); };
       const row = document.createElement('label'), name = document.createElement('span');
       row.className = 'row'; name.className = 'name'; name.textContent = label;

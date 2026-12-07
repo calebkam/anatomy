@@ -1,1 +1,1 @@
-atlas-builder v0.5.0
+atlas-builder v0.6.0

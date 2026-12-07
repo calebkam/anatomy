@@ -71,8 +71,10 @@
       'Valves': '#f3ead2', 'Papillary muscles': '#e7b15f', 'Coronary arteries': '#e8342e', 'Cardiac veins': '#3d6fd8'
     },
     minPaint: 150,
-    toggles: [['vessels', 'Great vessels from the heart'], ['atria', 'Atria from the ventricles'], ['ventricles', 'Right ventricle from left (where the model has both)']],
-    defaults: { vessels: true, atria: true, ventricles: true },
+    toggles: [['vessels', 'Great vessels from the heart'], ['sides', 'Right heart and left heart (atrium and ventricle together)'], ['atria', 'Atria from the ventricles'], ['ventricles', 'Right ventricle from left (where the model has both)']],
+    defaults: { vessels: true, sides: false, atria: true, ventricles: true },
+    dependent: { atria: '!sides', ventricles: '!sides' },
+    lr: { toggle: 'sides', right: ['ra', 'rv'], left: ['la', 'lv'], split: ['ventricle'], names: { R: 'Right heart (atrium and ventricle)', L: 'Left heart (atrium and ventricle)' } },
     accepts(p) {
       const n = p.name.toLowerCase();
       if (/pericard|cavity/.test(n)) return false;

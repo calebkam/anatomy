@@ -1,1 +1,1 @@
-brain-matrix v0.1.3
+brain-matrix v0.1.4

@@ -124,6 +124,20 @@ test('heart chambers, vessels and join-only structures', () => {
   assert.deepStrictEqual(merged.pieces.map(p => p.name), ['Ventricles']);
 });
 
+test('heart: right heart and left heart as two pieces', () => {
+  const items = [
+    item([0, 0, 40], 24, 'ventricle', 'Ventricular wall'), item([-20, 0, 70], 14, 'ra', 'Right atrium'), item([20, 0, 70], 14, 'la', 'Left atrium'),
+    item([0, 0, 96], 10, 'arch', 'Aorta')
+  ];
+  const r = Kit.build(items, { organ: 'cardio', voxel: 1, split: { sides: true } });
+  const names = r.pieces.map(p => p.name).sort();
+  assert.deepStrictEqual(names, ['Aortic arch and ascending aorta', 'Left heart (atrium and ventricle)', 'Right heart (atrium and ventricle)']);
+  const right = r.pieces.find(p => p.name.startsWith('Right heart')), left = r.pieces.find(p => p.name.startsWith('Left heart'));
+  // the ventricles are shared between them, so each side is bigger than its atrium alone
+  assert.ok(right.ml > 4 / 3 * Math.PI * 14 ** 3 / 1000 * 1.5 && left.ml > 4 / 3 * Math.PI * 14 ** 3 / 1000 * 1.5);
+  assert.ok(r.magnets.some(m => m.joint.some(j => j.startsWith('Right heart')) && m.joint.some(j => j.startsWith('Left heart'))));
+});
+
 test('pathology: five conditions per organ system, each builds a closed lesion', () => {
   const Pathology = require('../js/pathology.js');
   for (const key of ['brain', 'cardio', 'respiratory', 'renal']) {

@@ -250,7 +250,13 @@
     /* every other organ: pieces come straight from the unit table */
     const sideWord = { L: 'Left', R: 'Right' };
     const coord = (i, a) => a === 0 ? i % nx : a === 1 ? Math.floor(i / nx) % ny : Math.floor(i / (nx * ny));
+    const LR = organ.lr && split[organ.lr.toggle] ? organ.lr : null;
     function assignOrgan(unitName, left, back) {
+      if (LR) {
+        // right heart and left heart: whole sides in one piece each (`back` carries the side for units that straddle the septum)
+        const side = LR.right.includes(unitName) ? 'R' : LR.left.includes(unitName) ? 'L' : LR.split.includes(unitName) ? (back ? 'L' : 'R') : '';
+        if (side) return pieceFor('lr' + side, LR.names[side], side === 'L' ? 21 : 20, { side, core: true });
+      }
       let def = unitTable[unitName];
       for (let guard = 0; def && def.toggle && !split[def.toggle] && guard < 4; guard++) {
         const to = [].concat(def.into || []).filter(u => u !== '*' && unitTable[u]);
@@ -285,9 +291,41 @@
         }
         for (const [k, r] of sum) cutAt.set(k, r[0] / r[1]);
       }
+      // the septum: a plane upright between the right-sided and left-sided structures
+      let septum = null;
+      if (LR) {
+        const sums = { R: [0, 0, 0, 0], L: [0, 0, 0, 0], S: [0, 0, 0, 0] };
+        for (let i = 0; i < N; i++) if (solid[i]) {
+          const nm = unitNames[U[i]], k = LR.right.includes(nm) ? 'R' : LR.left.includes(nm) ? 'L' : LR.split.includes(nm) ? 'S' : '';
+          if (!k) continue;
+          for (let a = 0; a < 3; a++) sums[k][a] += coord(i, a) * h + origin[a];
+          sums[k][3]++;
+        }
+        const mean = r => r[3] ? [r[0] / r[3], r[1] / r[3], r[2] / r[3]] : null;
+        const cR = mean(sums.R), cL = mean(sums.L), cS = mean(sums.S);
+        if (cS) {
+          const n = cR && cL ? [cL[0] - cR[0], cL[1] - cR[1], cL[2] - cR[2]] : [0, 0, 0];
+          if (!(cR && cL)) n[leftAx.a] = leftAx.sign;
+          n[3 - leftAx.a - frontAx.a] = 0;   // upright: ignore height
+          const l = Math.hypot(n[0], n[1], n[2]) || 1;
+          const nn = n.map(x => x / l);
+          // the septum sits about 42% of the way across the ventricles from the right (the left ventricle is the larger)
+          let lo = Infinity, hi = -Infinity;
+          for (let i = 0; i < N; i++) if (solid[i] && LR.split.includes(unitNames[U[i]])) {
+            let t = 0; for (let a = 0; a < 3; a++) t += (coord(i, a) * h + origin[a]) * nn[a];
+            if (t < lo) lo = t; if (t > hi) hi = t;
+          }
+          const t0 = lo + 0.42 * (hi - lo), tc = cS[0] * nn[0] + cS[1] * nn[1] + cS[2] * nn[2];
+          septum = { n: nn, c: cS.map((x, a) => x + nn[a] * (t0 - tc)) };
+        }
+      }
       for (let i = 0; i < N; i++) if (solid[i]) {
         const left = coord(i, leftAx.a) * h + origin[leftAx.a] > midLeft === (leftAx.sign > 0) ? 1 : 0;
         let back = 0;
+        if (septum && LR.split.includes(unitNames[U[i]])) {
+          let t = 0; for (let a = 0; a < 3; a++) t += (coord(i, a) * h + origin[a] - septum.c[a]) * septum.n[a];
+          back = t > 0 ? 1 : 0;
+        }
         if (cutAt.size) { const at = cutAt.get(U[i] * 2 + left); if (at !== undefined) back = (coord(i, frontAx.a) - at) * frontAx.sign < 0 ? 1 : 0; }
         const slot = left * 2 + back;
         P[i] = cache[U[i]][slot] || (cache[U[i]][slot] = isBrain ? assign(unitNames[U[i]], left) : assignOrgan(unitNames[U[i]], left, back));
