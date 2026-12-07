@@ -32,7 +32,6 @@ a{color:inherit}
 .bar{display:flex;align-items:center;gap:14px;height:58px;border-bottom:1px solid var(--line)}
 .mark{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.01em}
 .mark svg{width:32px;height:32px}
-.homebtn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px;margin-right:6px;background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:7px;font-size:13px;font-weight:600;text-decoration:none}.homebtn:hover{filter:brightness(1.12)}.mark .homebtn svg{width:15px;height:15px}
 .bar nav{margin-left:auto;display:flex;align-items:center;gap:6px}
 .bar nav a,.theme{height:32px;padding:0 13px;display:inline-flex;align-items:center;border:1px solid var(--line);background:transparent;border-radius:6px;cursor:pointer;color:inherit;font:inherit;font-size:13px;text-decoration:none}
 .bar nav a:hover,.theme:hover{border-color:var(--blue);color:var(--blue)}
@@ -79,13 +78,12 @@ footer a:hover{color:var(--blue)}
   .grp{grid-template-columns:1fr;padding-block:26px}
   .card{grid-template-columns:auto minmax(0,1fr)} .card .foot{grid-column:2;grid-row:auto;flex-direction:row;align-items:center;justify-content:space-between;padding-top:6px}
 }
-@media (max-width:600px){.bar nav a[href="#tools"],.bar nav a[href="changelog/"]{display:none}.mark{white-space:nowrap;font-size:14px}.bar{gap:8px}.mark{gap:6px}.mark svg{width:22px;height:22px}.homebtn{padding:0 9px;margin-right:2px}.theme{white-space:nowrap}.bar nav a,.theme{padding:0 9px}}
+@media (max-width:600px){.bar nav a[href="#tools"],.bar nav a[href="changelog/"]{display:none}.mark{white-space:nowrap;font-size:14px}.bar{gap:8px}.mark{gap:6px}.mark svg{width:22px;height:22px}.theme{white-space:nowrap}.bar nav a,.theme{padding:0 9px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-@media (max-width:460px){.homebtn span{display:none}.homebtn{padding:0 9px}}
 </style>
 </head>
 <body><header class="bar edge">
-  <div class="mark"><a href="./" id="cp-home" class="homebtn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-6h4v6"/></svg><span>Home</span></a><svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#8a8f9c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path fill="#E5322D" d="M29 44 C30 50 31 55 32 59 L40 59 C39 53 38 49 38 44 Z"/><path fill="#3B82FF" d="M38 42 C44 40 53 42 54 48 C55 54 48 58 42 56 C38 54 36 48 38 42 Z"/><path fill="#fff" d="M7 33 C4 19 15 7 30 7 C46 7 59 16 59 30 C59 38 54 43 47 43 C43 43 40 41 36 42 C30 44 22 46 15 43 C10 41 8 37 7 33 Z"/></g><g fill="none" stroke="#E5322D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 31 C22 23 38 21 49 30"/><path d="M20 17 C24 20 24 24 21 26"/><path d="M47 18 C44 20 44 23 46 25"/></g><g fill="none" stroke="#3B82FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M33 12 C35 16 33 19 30 20"/><path d="M14 35 C18 38 22 38 25 36"/><path d="M44 37 C40 37 38 35 37 33"/></g></svg>Anatomy Print <span class="ver" id="site-ver"></span></div>
+  <div class="mark"><svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#8a8f9c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path fill="#E5322D" d="M29 44 C30 50 31 55 32 59 L40 59 C39 53 38 49 38 44 Z"/><path fill="#3B82FF" d="M38 42 C44 40 53 42 54 48 C55 54 48 58 42 56 C38 54 36 48 38 42 Z"/><path fill="#fff" d="M7 33 C4 19 15 7 30 7 C46 7 59 16 59 30 C59 38 54 43 47 43 C43 43 40 41 36 42 C30 44 22 46 15 43 C10 41 8 37 7 33 Z"/></g><g fill="none" stroke="#E5322D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 31 C22 23 38 21 49 30"/><path d="M20 17 C24 20 24 24 21 26"/><path d="M47 18 C44 20 44 23 46 25"/></g><g fill="none" stroke="#3B82FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M33 12 C35 16 33 19 30 20"/><path d="M14 35 C18 38 22 38 25 36"/><path d="M44 37 C40 37 38 35 37 33"/></g></svg>Anatomy Print <span class="ver" id="site-ver"></span></div>
   <nav aria-label="Site"><a href="#tools">Tools</a><a href="changelog/">Changelog</a><button class="theme" id="theme" type="button">Light mode</button></nav>
 </header>
 
