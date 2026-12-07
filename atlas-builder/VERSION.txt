@@ -1,1 +1,1 @@
-atlas-builder v0.1.1 (Anatomy Print v0.1.1a)
+atlas-builder v0.1.1 (Anatomy Print v0.1.2)
