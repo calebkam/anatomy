@@ -24,7 +24,7 @@
 
   /* items: [{v (mm), f, unit, paint}]
      opts: {split, voxel, offset, gap, maxColours, colours:{paint:hex}, magnet:{shape,dia,w,l,depth,clear,turn}, count, wall} */
-  function build(items, opts, progress) {
+  function buildOne(items, opts, progress) {
     const split = Object.assign({}, DEFAULT_SPLIT, opts.split);
     const organ = Organs.organs[opts.organ || 'brain'], isBrain = organ.key === 'brain';
     // which way is the subject's left, and which way is front, in print space
@@ -53,7 +53,7 @@
     const origin = all.lo.map((x, a) => x - offset - 4 * h + h * [0.01371, 0.00917, 0.00533][a]);
     const N = nx * ny * nz, dims = [nx, ny, nz], step = [1, nx, nx * ny];
     const grow = Math.max(0, ...items.map(m => m.grow || 0)), band = offset + grow + 1.8 * h;
-    const midLeft = (all.lo[leftAx.a] + all.hi[leftAx.a]) / 2;
+    const midLeft = opts.midLeft !== undefined ? opts.midLeft : (all.lo[leftAx.a] + all.hi[leftAx.a]) / 2;
     const F = new Float32Array(N).fill(band);          // signed distance to the whole model
     const unitNames = ['', ...new Set(items.map(m => m.unit))], paintNames = ['', ...Object.keys(organ.paints)];
     const U = new Uint8Array(N), C = new Uint8Array(N); // anatomical unit and paint of each voxel
@@ -250,6 +250,7 @@
     /* every other organ: pieces come straight from the unit table */
     const sideWord = { L: 'Left', R: 'Right' };
     const coord = (i, a) => a === 0 ? i % nx : a === 1 ? Math.floor(i / nx) % ny : Math.floor(i / (nx * ny));
+    const flats = new Map(), flatSeen = new Set();   // flat faces where halves meet: piece id -> [plane, ...]
     const LR = organ.lr && split[organ.lr.toggle] ? organ.lr : null;
     function assignOrgan(unitName, left, back) {
       if (LR) {
@@ -328,7 +329,11 @@
         }
         if (cutAt.size) { const at = cutAt.get(U[i] * 2 + left); if (at !== undefined) back = (coord(i, frontAx.a) - at) * frontAx.sign < 0 ? 1 : 0; }
         const slot = left * 2 + back;
+        let plane = null;
+        if (septum && LR.split.includes(unitNames[U[i]])) plane = { n: septum.n, d: septum.n[0] * septum.c[0] + septum.n[1] * septum.c[1] + septum.n[2] * septum.c[2] };
+        else if (cutAt.size && cutAt.has(U[i] * 2 + left)) { const n = [0, 0, 0]; n[frontAx.a] = 1; plane = { n, d: origin[frontAx.a] + cutAt.get(U[i] * 2 + left) * h }; }
         P[i] = cache[U[i]][slot] || (cache[U[i]][slot] = isBrain ? assign(unitNames[U[i]], left) : assignOrgan(unitNames[U[i]], left, back));
+        if (plane && !flatSeen.has(P[i] + ':' + U[i])) { flatSeen.add(P[i] + ':' + U[i]); if (!flats.has(P[i])) flats.set(P[i], []); flats.get(P[i]).push(plane); }
       }
     }
 
@@ -647,13 +652,14 @@
     const shift = 0.4 * (gap / 2) / h;    // iso offset that leaves `gap` mm between mating faces
     const g = new Float32Array(N);
 
+    const Q = Object.assign({ blur: 3, smooth: 8, tol: 0.15 }, opts.quality);
     function blur(box, size, inSet) {
       const [sx, sy, sz] = size, n = sx * sy * sz;
       let a = new Float32Array(n), b = new Float32Array(n);
       for (let z = 0; z < sz; z++) for (let y = 0; y < sy; y++) for (let x = 0; x < sx; x++)
         a[x + y * sx + z * sx * sy] = inSet(box[0] + x + (box[1] + y) * nx + (box[2] + z) * nx * ny) ? 1 : 0;
       const strides = [1, sx, sx * sy];
-      for (let pass = 0; pass < 2; pass++) for (let axis = 0; axis < 3; axis++) {
+      for (let pass = 0; pass < Q.blur; pass++) for (let axis = 0; axis < 3; axis++) {
         const s = strides[axis];
         for (let i = 0; i < n; i++) b[i] = 0.5 * a[i] + 0.25 * ((i >= s ? a[i - s] : a[i]) + (i + s < n ? a[i + s] : a[i]));
         [a, b] = [b, a];
@@ -684,9 +690,10 @@
         }
         let mesh = Core.polygonise(g, nx, ny, nz, h, origin, box, end);
         if (!mesh.f.length) continue;
-        Core.smooth(mesh, 3);
-        mesh = dropSpecks(Core.decimate(mesh, 0.3 * h));
+        Core.smooth(mesh, Q.smooth);
+        mesh = dropSpecks(Core.decimate(mesh, Q.tol * h));
         if (!mesh.f.length) continue;
+        for (const pl of flats.get(id) || []) flattenFace(mesh, pl, h);
         colours.push(colourOf(paintNames[c]));
         parts.push({ piece: index, name: paintNames[c], colour: colourOf(paintNames[c]), v: mesh.v, f: mesh.f });
       }
@@ -711,7 +718,33 @@
       });
     }
     say(1, 'Done');
-    return { organ: organ.key, parts, pieces: list, magnets, notes: [...new Set(notes)], voxel: h, timings };
+    return { organ: organ.key, parts, pieces: list, magnets, notes: [...new Set(notes)], voxel: h, timings, centre };
+  }
+
+  /* Voxel steps leave the face where two halves meet slightly rippled. Vertices that lie on that face
+     (close to the plane and with a normal square to it) are put exactly on one plane. */
+  function flattenFace({ v, f }, { n, d }, h) {
+    const nv = v.length / 3, nrm = new Float64Array(nv * 3);
+    for (let i = 0; i < f.length; i += 3) {
+      const a = f[i] * 3, b = f[i + 1] * 3, c = f[i + 2] * 3;
+      const ux = v[b] - v[a], uy = v[b + 1] - v[a + 1], uz = v[b + 2] - v[a + 2], wx = v[c] - v[a], wy = v[c + 1] - v[a + 1], wz = v[c + 2] - v[a + 2];
+      const x = uy * wz - uz * wy, y = uz * wx - ux * wz, z = ux * wy - uy * wx;
+      for (const k of [a, b, c]) { nrm[k] += x; nrm[k + 1] += y; nrm[k + 2] += z; }
+    }
+    const dist = i => n[0] * v[i * 3] + n[1] * v[i * 3 + 1] + n[2] * v[i * 3 + 2];
+    const on = [];
+    for (let i = 0; i < nv; i++) {
+      const l = Math.hypot(nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]) || 1;
+      if (Math.abs((nrm[i * 3] * n[0] + nrm[i * 3 + 1] * n[1] + nrm[i * 3 + 2] * n[2]) / l) > 0.9 && Math.abs(dist(i) - d) < 1.5 * h) on.push(i);
+    }
+    if (on.length < 20) return;
+    // the face may sit a little either side of the plane (the gap between mates): two groups, by which side of it they are on
+    for (const sign of [-1, 1]) {
+      const group = on.filter(i => (dist(i) - d) * sign > 0);
+      if (group.length < 20) continue;
+      const ds = group.map(dist).sort((a, b) => a - b), at = ds[ds.length >> 1];
+      for (const i of group) if (Math.abs(dist(i) - at) < 0.8 * h) { const m = at - dist(i); v[i * 3] += n[0] * m; v[i * 3 + 1] += n[1] * m; v[i * 3 + 2] += n[2] * m; }
+    }
   }
 
   /* Remove tiny separate shells left over at colour and piece boundaries. */
@@ -735,6 +768,50 @@
       }
     }
     return { v: Float32Array.from(verts), f: Uint32Array.from(faces) };
+  }
+
+  /* Structures that do not touch (the two kidneys, say) are built on grids of their own, so the voxels go to the
+     structures and not to the empty space between them. The detail size then stays as fine as asked. */
+  function clusters(items, margin) {
+    const box = items.map(m => Core.bounds([m.v]));
+    const parent = items.map((_, i) => i), find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
+    const near = (a, b) => [0, 1, 2].every(k => a.lo[k] - margin <= b.hi[k] && b.lo[k] - margin <= a.hi[k]);
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) if (find(i) !== find(j) && near(box[i], box[j])) parent[find(i)] = find(j);
+    const groups = new Map();
+    items.forEach((m, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(m); });
+    return [...groups.values()];
+  }
+  function build(items, opts, progress) {
+    const organ = Organs.organs[opts.organ || 'brain'];
+    let groups = items.length > 1 ? clusters(items, 2 + (opts.offset === undefined ? 0.4 : opts.offset) * 2) : [items];
+    // a group with no structure of its own to make a piece of (only things that join their neighbours) goes with the nearest group
+    const solo = g => g.every(m => { const d = (organ.units && organ.units[m.unit]) || (opts.extraUnits && opts.extraUnits[m.unit]); return d && d.join; });
+    const centreOf = g => { const b = Core.bounds(g.map(m => m.v)); return b.lo.map((x, a) => (x + b.hi[a]) / 2); };
+    for (const g of groups.filter(solo)) {
+      const rest = groups.filter(x => x !== g && !solo(x));
+      if (!rest.length) { groups = [items]; break; }
+      const c = centreOf(g);
+      rest.sort((p, q) => Math.hypot(...centreOf(p).map((x, a) => x - c[a])) - Math.hypot(...centreOf(q).map((x, a) => x - c[a])));
+      rest[0].push(...g); groups = groups.filter(x => x !== g);
+    }
+    if (groups.length < 2) return buildOne(items, opts, progress);
+    const all = Core.bounds(items.map(m => m.v));
+    const lax = [0, 1, 2].reduce((m, k) => Math.abs((opts.left || [1, 0, 0])[k]) > Math.abs((opts.left || [1, 0, 0])[m]) ? k : m, 0);
+    const sub = Object.assign({}, opts, { midLeft: (all.lo[lax] + all.hi[lax]) / 2 });
+    const results = groups.map((g, k) => buildOne(g, sub, progress && ((x, t) => progress((k + x) / groups.length, t))));
+    const out = { organ: organ.key, parts: [], pieces: [], magnets: [], notes: [], voxel: 0, timings: [] };
+    let ml = 0; const com = [0, 0, 0];
+    for (const r of results) {
+      const offset = out.pieces.length;
+      for (const p of r.parts) out.parts.push(Object.assign(p, { piece: p.piece + offset }));
+      for (const p of r.pieces) { p.centre = p.centre.map((x, a) => x + r.centre[a]); out.pieces.push(p); ml += p.ml; for (let a = 0; a < 3; a++) com[a] += p.centre[a] * p.ml; }
+      out.magnets.push(...r.magnets); out.notes.push(...r.notes); out.timings.push(...r.timings);
+      out.voxel = Math.max(out.voxel, r.voxel);
+    }
+    const centre = com.map(x => x / (ml || 1));
+    for (const p of out.pieces) p.centre = p.centre.map((x, a) => x - centre[a]);
+    out.notes = [...new Set(out.notes)];
+    return out;
   }
 
   root.Kit = { build, classify, PAINTS, DEFAULT_SPLIT, organs: Organs.organs, detect: Organs.detect };

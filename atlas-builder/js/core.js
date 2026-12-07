@@ -389,8 +389,8 @@
       const to = gb.hi.map((x, a) => Math.min(size[a] - 1, Math.ceil((x + band - origin[a]) / h) + 2));
       const mesh = polygonise(g, nx, ny, nz, h, origin, from, to);
       if (mesh.f.length) {
-        smooth(mesh, 3);
-        const lean = decimate(mesh, 0.25 * h);
+        smooth(mesh, 6);
+        const lean = decimate(mesh, 0.15 * h);
         out.push({ key: group.key, v: lean.v, f: lean.f });
       }
     }

@@ -400,7 +400,7 @@
       worker = new Worker('js/kit.worker.js');
       renderChecks();
       $('#progress').hidden = false; $('#progress').value = 0;
-      const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 6e6 : 10e6;
+      const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 8e6 : 14e6;
       worker.onmessage = e => {
         if (mine !== version) return;
         if (e.data.progress !== undefined) { $('#progress').value = e.data.progress; status(e.data.text + '…'); return; }

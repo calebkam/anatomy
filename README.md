@@ -26,7 +26,16 @@ Upload the files on github.com (see `PUBLISHING.md`), then Settings â†’ Pages â†
 
 ## Version numbers
 
-All version numbers live in `shared/versions.js`: one per tool plus `site` for the home page. Add a matching entry to `changelog/index.html` with every release. Bump the number when you change that tool and commit. Each tool page shows its number beside the theme button, and the home page shows its own number next to the title and each tool's number on its card.
+All version numbers live in `shared/versions.js`: one per tool plus `site`, the platform version. The platform version is the number on the zip (`anatomy-print-platform-vX.Y.Z.zip`), on the home page chip and in the header of every tool. Add a matching entry to `changelog/index.html` with every release.
+
+Format `major.feature.minor` with an optional trailing letter, for example `1.4.2c`:
+
+- first number: major version
+- second number: a new feature within a major version
+- third number: a minor change or a fix
+- letter straight after the third number (no dot), starting at `a`: a trivial fix, such as an extremely minor bug, a typo or a cosmetic change
+
+Counting restarted at 0.1.0 on 7 December 2026, when all earlier changes were consolidated.
 
 ## Adding a tool
 
