@@ -16,13 +16,14 @@
     var a = document.createElement('a'); a.className = brand.className; a.href = home; a.title = 'All tools'; a.innerHTML = brand.innerHTML;
     a.style.cssText = 'color:inherit;text-decoration:none'; brand.replaceWith(a);
   }
-  var own = document.getElementById('b-theme');
-  if (own) { /* pages with their own theme button: a Home button beside it, styled like it */
-    var h = document.createElement('a'); h.href = home; h.id = 'cp-home'; h.className = own.className; h.innerHTML = HOME; h.title = 'Back to all tools';
-    h.style.cssText = 'text-decoration:none;display:inline-flex;align-items:center;justify-content:center;color:inherit'; own.parentNode.insertBefore(h, own);
-  } else if (!document.getElementById('cp-theme-btn')) { /* Positioning Kit, Brain Matrix */
-    var host = document.querySelector('header') || document.body, n = document.createElement('div'); n.className = 'cp-nav';
-    n.innerHTML = '<a href="' + home + '" id="cp-home">' + HOME + '</a><button type="button" id="cp-theme-btn" title="Switch dark / light">Theme</button>';
+  /* Home button: always first in the header, top left */
+  var host = document.querySelector('header') || document.body;
+  var h = document.createElement('a'); h.href = home; h.id = 'cp-home'; h.innerHTML = HOME; h.title = 'Back to all tools';
+  h.style.cssText = 'text-decoration:none;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;margin-right:10px';
+  host.insertBefore(h, host.firstChild);
+  if (!document.getElementById('b-theme') && !document.getElementById('cp-theme-btn')) { /* Positioning Kit, Brain Matrix: add a theme button on the right */
+    var n = document.createElement('div'); n.className = 'cp-nav';
+    n.innerHTML = '<button type="button" id="cp-theme-btn" title="Switch dark / light">Theme</button>';
     host.appendChild(n); n.querySelector('button').addEventListener('click', function () { window.CPTheme.toggle(); });
   }
   /* version chip: the platform version (the one on the zip and the home page), the same in every tool */
