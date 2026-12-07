@@ -1,5 +1,5 @@
 /* One place for every version number. "site" is the platform version: it is the number on the zip and the home page chip and is shown inside every tool. The per-tool numbers are kept for the changelog and the VERSION.txt files.
-   Keys match the folder names. Format major.feature.minor plus an optional letter from a for trivial fixes (see the changelog page). Counting restarted at 0.1.0 on 7 Dec 2026.
+   Keys match the folder names. Format major.feature.minor plus an optional letter from a for trivial fixes (see the changelog page). Counting restarted at 0.1.0 on 7 Dec 2026. */
 window.CP_VERSIONS = {
   site: '0.1.0',
   'positioning-kit': '0.1.0',

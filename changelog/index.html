@@ -54,6 +54,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
   <header>
     <a class="btn" href="../" id="home">&larr; Home</a>
     <span class="sp"></span>
+    <span id="cp-version" style="font:500 11.5px/1 ui-monospace,monospace;color:var(--blue,#3b82f6);border:1px solid var(--blue,#3b82f6);border-radius:10px;padding:4px 8px;margin-right:8px"></span>
     <button class="btn" id="theme" type="button">Light mode</button>
   </header>
   <h1>Changelog</h1>
@@ -97,5 +98,6 @@ if (!window.CPTheme) { const R = document.documentElement; R.dataset.theme = 'da
 const tb = $('#theme'), sync = () => { const d = window.CPTheme.get() === 'dark'; tb.textContent = d ? 'Light mode' : 'Dark mode'; };
 tb.addEventListener('click', () => window.CPTheme.toggle()); window.addEventListener('cp-theme', sync); sync();
 </script>
+<script>(function(){var v=(window.CP_VERSIONS||{}).site,e=document.getElementById('cp-version');if(v)e.textContent=window.cpVer(v);else e.remove();})();</script>
 </body>
 </html>
