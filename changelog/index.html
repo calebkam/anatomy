@@ -49,12 +49,14 @@ section.tool>h2{display:flex;align-items:baseline;gap:10px;margin:0 0 4px;font-s
 .tag{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:1px 7px;margin-right:8px;white-space:nowrap}
 .note{color:var(--muted);font-size:13px;border:1px dashed var(--line);border-radius:8px;padding:10px 12px;margin:0 0 24px}
 footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+@media(max-width:760px){#cp-brand span{display:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <a class="btn" href="../" id="home"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-6h4v6"/></svg>Home</a>
+    <a href="../" id="cp-brand" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:600;font-size:14px;margin-left:4px"><svg viewBox="0 0 64 64" width="26" height="26" style="flex:0 0 auto" aria-hidden="true"><g stroke="#8a8f9c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path fill="#E5322D" d="M29 44 C30 50 31 55 32 59 L40 59 C39 53 38 49 38 44 Z"/><path fill="#3B82FF" d="M38 42 C44 40 53 42 54 48 C55 54 48 58 42 56 C38 54 36 48 38 42 Z"/><path fill="#fff" d="M7 33 C4 19 15 7 30 7 C46 7 59 16 59 30 C59 38 54 43 47 43 C43 43 40 41 36 42 C30 44 22 46 15 43 C10 41 8 37 7 33 Z"/></g><g fill="none" stroke="#E5322D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 31 C22 23 38 21 49 30"/><path d="M20 17 C24 20 24 24 21 26"/><path d="M47 18 C44 20 44 23 46 25"/></g><g fill="none" stroke="#3B82FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M33 12 C35 16 33 19 30 20"/><path d="M14 35 C18 38 22 38 25 36"/><path d="M44 37 C40 37 38 35 37 33"/></g></svg><span>Anatomy Print</span></a>
     <span class="sp"></span>
     <span id="cp-version" style="font:500 11.5px/1 ui-monospace,monospace;color:var(--blue,#3b82f6);border:1px solid var(--blue,#3b82f6);border-radius:10px;padding:4px 8px;margin-right:8px"></span>
     <button class="btn" id="theme" type="button">Light mode</button>
@@ -76,7 +78,7 @@ const SITE = 'Site', AB = 'Atlas Builder', PK = 'Positioning Kit Generator', BM 
 const REL = [
   ['0.1.2', '2026-12-07', [
     [SITE, 'The line under the headline on the home page now scales with the width of the window.'],
-    [SITE, 'The Home button in every tool and in the changelog is now a filled red button with a house icon, at the top left.'],
+    [SITE, 'The Home button in every tool and in the changelog is now a filled red button with a house icon, at the top left, followed by the Anatomy Print icon and name on every page.'],
     [SITE, 'Removed the Source on GitHub link.'],
     [SITE, 'The icon on the home page is now the brain favicon, with red and blue accents from the colour scheme.'],
     [SITE, 'Changelog is now one list of releases, newest first.'],
