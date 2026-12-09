@@ -376,7 +376,7 @@
           name: state.merge ? 'Fused model' : names.length > 3 ? `${names.slice(0, 3).join(', ')} and more` : names.join(' and ')
         }];
       }));
-      worker = new Worker('js/solid.worker.js?v=0.1.4');
+      worker = new Worker('js/solid.worker.js?v=0.1.4a');
       renderChecks();
       $('#progress').hidden = false; $('#progress').value = 0;
       const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 9e6 : 18e6;
@@ -426,7 +426,7 @@
       // same inputs as last time: keep the magnets as the user left them
       const sig = JSON.stringify([organ.key, state.pack, set().slice().sort(), state.scale, state.rot, state.thicken, state.kit.split, spec, count, state.wall, pathEntries(organ)]);
       const kept = sig === state.kit.sig && state.magnets.some(m => m.kind === 'joint');
-      worker = new Worker('js/kit.worker.js?v=0.1.4');
+      worker = new Worker('js/kit.worker.js?v=0.1.4a');
       renderChecks();
       $('#progress').hidden = false; $('#progress').value = 0;
       const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 8e6 : 14e6;
@@ -672,7 +672,7 @@
     });
     state.spec = spec(r.spec || {});
     state.wall = num(r.wall, 0.4, 10, 1.2);
-    state.magnets = (Array.isArray(r.magnets) ? r.magnets : []).filter(m => m && vec(m.p) && vec(m.n) && (m.kind !== 'cut' || state.cuts[m.cut])).slice(0, 200)
+    state.magnets = (Array.isArray(r.magnets) ? r.magnets : []).filter(m => m && vec(m.p) && vec(m.n) && (m.kind !== 'cut' || state.cuts[m.cut])).slice(0, 600)
       .map(m => Object.assign(spec(m), { p: m.p, n: m.n, kind: ['cut', 'joint'].includes(m.kind) ? m.kind : 'surface' },
         m.kind === 'cut' ? { cut: m.cut } : {},
         m.kind === 'joint' && Array.isArray(m.joint) ? { joint: m.joint.slice(0, 2).map(String) } : {}));

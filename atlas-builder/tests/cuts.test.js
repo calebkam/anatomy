@@ -86,3 +86,15 @@ test('a series of parallel cuts makes one more slice than there are cuts, each t
   // slice number = how many planes lie below it, which is the count of '+' in its key
   assert.deepStrictEqual(r.pieces.map(p => [...p.key].filter(c => c === '+').length).sort(), [0, 1, 2, 3, 4, 5]);
 });
+
+test('automatic pockets reach every cut of a series, not just the first ones', async () => {
+  const k = await kernel();
+  k.load([box(60, 60, 60)]);
+  const cuts = [10, 20, 30, 40, 50].map(d => ({ n: [0, 0, 1], d, series: 1, thick: 10 }));
+  const spec = { shape: 'round', dia: 6, w: 10, l: 5, depth: 2, clear: 0.2, turn: 0 };
+  // the limit applies to each cut face on its own
+  const found = k.auto({ cuts, spec, count: 2, wall: 1.2, max: 2 });
+  const per = cuts.map((c, i) => found.filter(m => m.cut === i).length);
+  assert.ok(per.every(n => n >= 1), JSON.stringify(per));
+  assert.ok(per.every(n => n <= 2), JSON.stringify(per));
+});

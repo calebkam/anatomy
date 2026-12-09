@@ -43,7 +43,7 @@
 
     function call(op, args) {
       if (!worker) {
-        worker = new Worker('js/cut.worker.js?v=0.1.4', { type: 'module' });
+        worker = new Worker('js/cut.worker.js?v=0.1.4a', { type: 'module' });
         worker.onmessage = e => {
           const w = waiting.get(e.data.id);
           if (!w) return;
@@ -295,7 +295,7 @@
     function runAuto() {
       const mine = generation, count = +$('#magCount').value || 2;
       busy = true; render(); app.changed();
-      call('auto', { cuts: state.cuts, spec: state.spec, count, wall: state.wall, max: Math.max(32, state.cuts.length * count), avoid: state.magnets.filter(m => m.kind !== 'cut') }).then(found => {
+      call('auto', { cuts: state.cuts, spec: state.spec, count, wall: state.wall, avoid: state.magnets.filter(m => m.kind !== 'cut') }).then(found => {
         if (mine !== generation) return;
         state.magnets = state.magnets.filter(m => m.kind !== 'cut').concat(found);
         activeMag = -1;

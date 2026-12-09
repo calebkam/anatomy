@@ -214,9 +214,10 @@
     }
 
     /* Pick up to `count` well separated pocket positions on each region of each cut face. */
-    function auto({ cuts, spec, count, wall, avoid = [], max = 32 }) {
+    function auto({ cuts, spec, count, wall, avoid = [], max = 32 }) {   // max: per cut face, so early cuts cannot use up the rest
       const found = [];
       cuts.forEach((cut, index) => scope(t => {
+        const first = found.length;
         const n = unit(cut.n), [u, v] = basis(n), origin = n.map(x => x * cut.d);
         const probe = Object.assign({}, spec, { kind: 'cut', cut: index, n });
         const inset = (probe.shape === 'block' ? Math.min(probe.w, probe.l) : probe.dia) / 2 + probe.clear / 2 + wall;
@@ -250,7 +251,7 @@
             if (inside(x, y)) candidates.push([x, y]);
           const centre = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
           const chosen = [];
-          for (let tries = 0; chosen.length < count && candidates.length && tries < 20 && found.length < max; tries++) {
+          for (let tries = 0; chosen.length < count && candidates.length && tries < 20 && found.length - first < max; tries++) {
             // one magnet goes near the middle; more go as far apart as possible
             const score = c => count === 1 ? -Math.hypot(c[0] - centre[0], c[1] - centre[1])
               : chosen.length ? Math.min(...chosen.map(q => Math.hypot(c[0] - q[0], c[1] - q[1])))

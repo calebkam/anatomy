@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Anatomy Print Changelog</title>
-<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg?v=0.1.4">
+<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg?v=0.1.4a">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.1.4"></script>
-<script src="../shared/versions.js?v=0.1.4"></script>
+<script src="../shared/theme.js?v=0.1.4a"></script>
+<script src="../shared/versions.js?v=0.1.4a"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -76,6 +76,8 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first. One list for the whole site: rel = [version, date, [[tool, text], ...]] */
 const SITE = 'Site', AB = 'Atlas Builder', PK = 'Positioning Kit Generator', BM = 'Brain Matrix Generator', SL = 'Layerline Slicer';
 const REL = [
+  ['0.1.4a', '2026-12-10', [
+    [AB, 'Automatic magnet holes now reach every cut in a series. Before, slices that cut through several pieces could use up the allowance and leave later slices empty.']]],
   ['0.1.4', '2026-12-09', [
     [AB, 'Add magnet holes automatically: tick the box under Magnet pockets and every new or moved cut, including every slice in a series, gets its holes as soon as it is cut.']]],
   ['0.1.3a', '2026-12-09', [
