@@ -1,6 +1,6 @@
 /* Module worker: keeps the built solid in memory and re-cuts it on request. */
 import Module from '../vendor/manifold.js';
-import './cuts.js?v=0.1.4a';
+import './cuts.js?v=0.1.4b';
 
 const ready = Module().then(wasm => { wasm.setup(); return self.Cuts.create(wasm); });
 let queue = Promise.resolve();

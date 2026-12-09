@@ -376,7 +376,7 @@
           name: state.merge ? 'Fused model' : names.length > 3 ? `${names.slice(0, 3).join(', ')} and more` : names.join(' and ')
         }];
       }));
-      worker = new Worker('js/solid.worker.js?v=0.1.4a');
+      worker = new Worker('js/solid.worker.js?v=0.1.4b');
       renderChecks();
       $('#progress').hidden = false; $('#progress').value = 0;
       const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 9e6 : 18e6;
@@ -426,7 +426,7 @@
       // same inputs as last time: keep the magnets as the user left them
       const sig = JSON.stringify([organ.key, state.pack, set().slice().sort(), state.scale, state.rot, state.thicken, state.kit.split, spec, count, state.wall, pathEntries(organ)]);
       const kept = sig === state.kit.sig && state.magnets.some(m => m.kind === 'joint');
-      worker = new Worker('js/kit.worker.js?v=0.1.4a');
+      worker = new Worker('js/kit.worker.js?v=0.1.4b');
       renderChecks();
       $('#progress').hidden = false; $('#progress').value = 0;
       const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 8e6 : 14e6;

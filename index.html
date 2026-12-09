@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Anatomy Print</title>
-<link rel="icon" type="image/svg+xml" href="shared/favicon.svg?v=0.1.4a">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg?v=0.1.4b">
 <meta name="description" content="Browser tools for anatomy teaching: prepare and present cadaveric material, build 3D-printable teaching models from anatomical atlases, and slice them for print. Everything runs locally in your browser.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="shared/theme.js?v=0.1.4a"></script>
-<script src="shared/versions.js?v=0.1.4a"></script>
+<script src="shared/theme.js?v=0.1.4b"></script>
+<script src="shared/versions.js?v=0.1.4b"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -84,7 +84,7 @@ footer a:hover{color:var(--blue)}
 </head>
 <body><header class="bar edge">
   <div class="mark"><svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#8a8f9c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path fill="#E5322D" d="M29 44 C30 50 31 55 32 59 L40 59 C39 53 38 49 38 44 Z"/><path fill="#3B82FF" d="M38 42 C44 40 53 42 54 48 C55 54 48 58 42 56 C38 54 36 48 38 42 Z"/><path fill="#fff" d="M7 33 C4 19 15 7 30 7 C46 7 59 16 59 30 C59 38 54 43 47 43 C43 43 40 41 36 42 C30 44 22 46 15 43 C10 41 8 37 7 33 Z"/></g><g fill="none" stroke="#E5322D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 31 C22 23 38 21 49 30"/><path d="M20 17 C24 20 24 24 21 26"/><path d="M47 18 C44 20 44 23 46 25"/></g><g fill="none" stroke="#3B82FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M33 12 C35 16 33 19 30 20"/><path d="M14 35 C18 38 22 38 25 36"/><path d="M44 37 C40 37 38 35 37 33"/></g></svg>Anatomy Print <span class="ver" id="site-ver"></span></div>
-  <nav aria-label="Site"><a href="#tools">Tools</a><a href="changelog/">Changelog</a><button class="theme" id="theme" type="button">Light mode</button></nav>
+  <nav aria-label="Site"><a href="#tools">Tools</a><a href="changelog/">Changelog and References</a><button class="theme" id="theme" type="button">Light mode</button></nav>
 </header>
 
 <section class="hero edge">
@@ -97,7 +97,7 @@ footer a:hover{color:var(--blue)}
 
 <main class="edge" id="tools"><div id="groups"></div></main>
 <footer class="edge">
-  <span><a href="changelog/">Changelog</a></span>
+  <span><a href="changelog/">Changelog and References</a></span>
 </footer>
 <script>
 /* Add a tool: append one object to TOOLS. group decides the heading it appears under. */
@@ -107,13 +107,13 @@ const GROUPS = [
   { id: 'print', title: 'Print', blurb: 'From model to G-code for your printer.' }
 ];
 const TOOLS = [
-  { group: 'prep', name: 'Positioning Kit Generator', href: 'positioning-kit/', icon: 'kit', tag: 'Design and print',
+  { group: 'prep', name: 'Positioning Kit Generator', href: 'positioning-kit/', icon: 'kit',
     text: 'Parametric rests for a head or limb lying on its uncut surface. Set the sizes, check the 3D preview, download STL files.' },
-  { group: 'prep', name: 'Brain Matrix Generator', href: 'brain-matrix/', icon: 'brain', tag: 'Design and print',
+  { group: 'prep', name: 'Brain Matrix Generator', href: 'brain-matrix/', icon: 'brain',
     text: 'Fixed-block or sliding-halves slicing matrices for coronal, sagittal or axial cuts. Set specimen, slice thickness and rod length, then download printable STL files.' },
-  { group: 'teach', name: 'Atlas Builder', href: 'atlas-builder/', icon: 'atlas', tag: 'Design and print',
+  { group: 'teach', name: 'Atlas Builder', href: 'atlas-builder/', icon: 'atlas',
     text: 'Printing anatomical parts for learning and teaching. Pick organs or structures from a male or female anatomical atlas, colour them by region, cut them apart, add magnet pockets, take the brain, heart, lungs and kidneys apart into pieces, add common pathologies such as tumours, infarcts and cysts, and export multicolour 3MF or STL files.' },
-  { group: 'print', name: 'Layerline Slicer', href: 'slicer/', icon: 'slicer', tag: 'Slice and print',
+  { group: 'print', name: 'Layerline Slicer', href: 'slicer/', icon: 'slicer',
     text: 'A 3D print slicer for the Bambu Lab H2S and P2S and the Elegoo Centauri Carbon. Load STL, OBJ or 3MF, add organic supports, preview every layer and export G-code.' }
 ];
 const ICONS = {
@@ -131,7 +131,7 @@ for (const g of GROUPS) {
     const live = !!t.href, el = document.createElement(live ? 'a' : 'div'); el.className = 'card' + (live ? '' : ' soon'); if (live) el.href = t.href;
     const svg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[t.icon] || ICONS.kit) + '</svg>';
     el.innerHTML = '<div class="ic">' + svg + '</div><h3></h3><p></p><div class="foot"><span></span><span class="chip"></span></div>';
-    el.querySelector('h3').textContent = t.name; el.querySelector('p').textContent = t.text; el.querySelector('.foot span').textContent = t.tag;
+    el.querySelector('h3').textContent = t.name; el.querySelector('p').textContent = t.text; el.querySelector('.foot span').remove();
     const chip = el.querySelector('.chip'); const st = (window.CP_STATUS || {})[t.href.replace(/\/$/, '')] || 'stable', STATUS = { stable: 'Stable', beta: 'Beta', dev: 'In development' };
     chip.textContent = live ? STATUS[st] || 'Stable' : 'Coming soon'; if (!live) chip.classList.add('off'); else if (st !== 'stable') chip.classList.add(st); box.append(el);
   }

@@ -1,5 +1,5 @@
 /* Builds the take-apart kit off the main thread. */
-importScripts("core.js?v=0.1.4a", "pathology.js?v=0.1.4a", "organs.js?v=0.1.4a", "kit.js?v=0.1.4a");
+importScripts("core.js?v=0.1.4b", "pathology.js?v=0.1.4b", "organs.js?v=0.1.4b", "kit.js?v=0.1.4b");
 onmessage = e => {
   try {
     const result = Kit.build(e.data.items, e.data.opts, (progress, text) => postMessage({ progress, text }));

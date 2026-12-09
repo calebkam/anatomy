@@ -9,7 +9,7 @@ Browser-based tools for anatomy teaching: preparing and presenting cadaveric mat
 | Brain Matrix Generator | `brain-matrix/` | Brain slicing matrices (fixed block or sliding halves); STL download |
 | Atlas Builder | `atlas-builder/` | Printing anatomical parts for learning and teaching: pick structures from male and female atlases, colour by region, cut, magnet pockets, take-apart kits (brain, heart and vessels, airway and lungs, kidneys and bladder), slice series, skull explode, multicolour 3MF and STL |
 | Layerline Slicer | `slicer/` | Draft 3D print slicer for the Bambu Lab H2S, P2S and Elegoo Centauri Carbon: STL/OBJ/3MF, layer preview, G-code export |
-| Changelog | `changelog/` | What changed in each tool; add an entry here with every release |
+| Changelog and References | `changelog/` | What changed in each release, the sources of the models and software, and the citation note; add an entry here with every release |
 | Shared | `shared/` | `theme.js`, `nav.js`, `config.js` (settings codes) and one copy of three.js r128 used by the 3D tools |
 
 ## Run locally

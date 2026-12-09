@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Anatomy Print Changelog</title>
-<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg?v=0.1.4a">
+<title>Anatomy Print Changelog and References</title>
+<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg?v=0.1.4b">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.1.4a"></script>
-<script src="../shared/versions.js?v=0.1.4a"></script>
+<script src="../shared/theme.js?v=0.1.4b"></script>
+<script src="../shared/versions.js?v=0.1.4b"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -23,6 +23,7 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--ui);padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
 a{color:inherit}
+.rel li a{color:var(--blue)}
 :focus-visible{outline:2px solid var(--blue,var(--accent));outline-offset:2px}
 .wrap{max-width:860px;margin:0 auto;padding-block:20px 56px}
 header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -61,21 +62,37 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
     <span id="cp-version" style="font:500 11.5px/1 ui-monospace,monospace;color:var(--blue,#3b82f6);border:1px solid var(--blue,#3b82f6);border-radius:10px;padding:4px 8px;margin-right:8px"></span>
     <button class="btn" id="theme" type="button">Light mode</button>
   </header>
-  <h1>Changelog</h1>
-  <p class="lead">What has changed on Anatomy Print, newest first.</p>
+  <h1>Changelog and References</h1>
   <div class="filters" id="filters" role="group" aria-label="Show"></div>
   <div id="log"></div>
-  <section class="tool" id="convention"><h2>Version numbers</h2><p class="about">Format <code>major.feature.minor</code> with an optional trailing letter, for example <code>1.4.2c</code>.</p><div class="rel"><ul>
-    <li><b>First number:</b> major version.</li>
-    <li><b>Second number:</b> a new feature within a major version.</li>
-    <li><b>Third number:</b> a minor change or a fix.</li>
-    <li><b>Letter</b> straight after the third number, no dot, starting at <code>a</code>: a trivial fix such as an extremely minor bug, a typo or a cosmetic change.</li></ul></div></section>
-  <footer>Add a new release at the top of <code>REL</code> in this page when you change something.</footer>
+  <section class="tool" id="cite"><h2>Cite our work</h2><p class="about">Citation information to be confirmed.</p></section>
+  <section class="tool" id="references"><h2>References</h2>
+    <p class="about">Where the models and software behind Anatomy Print come from.</p>
+    <div class="rel"><h3>Male anatomical models</h3><ul>
+      <li>BodyParts3D, &copy; The Database Center for Life Science, licensed under <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html">CC Attribution 4.0 International</a>. <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html">dbarchive.biosciencedbc.jp/en/bodyparts3d</a></li>
+      <li>91 structures (for example the whole liver and the lung lobes) come from BodyParts3D Release 3.0, &copy; The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en">CC Attribution-Share Alike 2.1 Japan</a>. Models adapted from these must be shared under the same licence.</li>
+    </ul></div>
+    <div class="rel"><h3>Female anatomical models</h3><ul>
+      <li>Browne K, Schlehlein H. Human Reference Atlas (HuBMAP), 3D Reference Organ Set for Female, v1.5, 2023. Licensed under CC BY 4.0. <a href="https://doi.org/10.48539/HBM352.BTSQ.586">doi.org/10.48539/HBM352.BTSQ.586</a></li>
+    </ul></div>
+    <div class="rel"><h3>Model preparation</h3><ul>
+      <li>Geometry was taken from <a href="https://github.com/cesarmariel/human-atlas">cesarmariel/human-atlas</a>, a fork of ashemag/human-atlas (MIT licensed code), which had already converted units and axes and simplified the meshes (0.2% error bound).</li>
+      <li>Changes made here: welded vertices, 16-bit position quantisation, recompression, new colour categories and system grouping.</li>
+    </ul></div>
+    <div class="rel"><h3>Software</h3><ul>
+      <li>three.js r128, with OrbitControls and TransformControls (MIT licence). <a href="https://threejs.org">threejs.org</a></li>
+      <li>Manifold geometry kernel 3.2.1 (Apache-2.0 licence), used for exact cuts and magnet pockets. <a href="https://github.com/elalish/manifold">github.com/elalish/manifold</a></li>
+      <li>Clipper 6.4.2 polygon clipping library by Angus Johnson (Boost Software License), in its JavaScript port, used by the Layerline Slicer. <a href="https://sourceforge.net/projects/jsclipper/">sourceforge.net/projects/jsclipper</a></li>
+    </ul></div>
+  </section>
 </div>
 <script>
 /* Newest release first. One list for the whole site: rel = [version, date, [[tool, text], ...]] */
 const SITE = 'Site', AB = 'Atlas Builder', PK = 'Positioning Kit Generator', BM = 'Brain Matrix Generator', SL = 'Layerline Slicer';
 const REL = [
+  ['0.1.4b', '2026-12-10', [
+    [SITE, 'The changelog page is now Changelog and References: the sources of the anatomical models and software, and a Cite our work section (details to be confirmed).'],
+    [SITE, 'Removed the Design and print and Slice and print labels from the tool cards.']]],
   ['0.1.4a', '2026-12-10', [
     [AB, 'Automatic magnet holes now reach every cut in a series. Before, slices that cut through several pieces could use up the allowance and leave later slices empty.']]],
   ['0.1.4', '2026-12-09', [
