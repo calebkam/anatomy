@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Anatomy Print Changelog</title>
-<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg?v=0.1.2">
+<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg?v=0.1.4">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.1.2"></script>
-<script src="../shared/versions.js?v=0.1.2"></script>
+<script src="../shared/theme.js?v=0.1.4"></script>
+<script src="../shared/versions.js?v=0.1.4"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -76,6 +76,18 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first. One list for the whole site: rel = [version, date, [[tool, text], ...]] */
 const SITE = 'Site', AB = 'Atlas Builder', PK = 'Positioning Kit Generator', BM = 'Brain Matrix Generator', SL = 'Layerline Slicer';
 const REL = [
+  ['0.1.4', '2026-12-09', [
+    [AB, 'Add magnet holes automatically: tick the box under Magnet pockets and every new or moved cut, including every slice in a series, gets its holes as soon as it is cut.']]],
+  ['0.1.3a', '2026-12-09', [
+    [AB, 'Slice series now opens with the slices slightly apart, so you can see they were made, and says where to spread them further.']]],
+  ['0.1.3', '2026-12-09', [
+    [PK, 'Download works in any browser, including offline: the kit saves as a .zip of STL files. Before, it only worked inside Claude.'],
+    [PK, 'Copy settings code and Apply: every setting as one line of text, to share or move to another computer.'],
+    [BM, 'Copy settings code and Apply: the whole setup, including model type, as one line of text.'],
+    [AB, 'Slice series: evenly spaced parallel cuts in one direction with a thickness you choose, pieces numbered Slice 1, 2, 3.'],
+    [AB, 'Explode skull: a slider that moves each skull bone away from the middle of the skull, teeth with their jaw. The solid, cuts and exports use the spread layout.'],
+    [AB, 'Add cut is now a red button.'],
+    [AB, 'Pathology is no longer shown in the interface. It stays in the code and in saved recipes.']]],
   ['0.1.2', '2026-12-07', [
     [SITE, 'The line under the headline on the home page now scales with the width of the window.'],
     [SITE, 'The Home button in every tool and in the changelog is now a filled red button with a house icon, at the top left, followed by the Anatomy Print icon and name.'],

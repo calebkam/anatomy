@@ -322,7 +322,15 @@ let downloads = null, canDownload = true;
 const toast = t => { $('toast').textContent = t; };
 async function saveZip(name, files) {
   const zip = K.makeZip(files);
-  try { await downloads.save({ filename: name, data: new Blob([zip]) }); toast('Saved ' + name); }
+  try {
+    const blob = new Blob([zip], { type: 'application/zip' });
+    if (downloads) await downloads.save({ filename: name, data: blob });
+    else {   // an ordinary browser tab, online or offline: a normal file download
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    }
+    toast('Saved ' + name);
+  }
   catch (e) { toast(e && e.code === 'declined' ? 'Download cancelled.' : 'Download failed' + (e && e.code ? ' (' + e.code + ')' : '') + '.'); }
 }
 function paramsFile(parts) {
@@ -351,6 +359,24 @@ async function exportParts(names, zipName) {
 }
 $('dlPart').addEventListener('click', () => { if (tab !== 'assembly') exportParts([tab], 'positioning-kit-' + FILES[tab] + '.zip'); });
 $('dlKit').addEventListener('click', () => exportParts(['base', 'riser', 'wedge', 'dowel', 'saddle', 'neck', 'head'], 'positioning-kit-all-parts.zip'));
+/* settings code: every setting as one line of text */
+$('cfgCopy').addEventListener('click', async () => {
+  const code = CPConfig.encode('pk', Object.assign({}, P, { tab, res: RES }));
+  $('cfgIn').value = code;
+  toast(await CPConfig.copy(code) ? 'Settings code copied. Paste it into this box on another computer and press Apply.' : 'Select the code in the box and copy it.');
+});
+$('cfgApply').addEventListener('click', () => {
+  try {
+    const v = CPConfig.decode($('cfgIn').value, 'pk', Object.assign({}, K.DEFAULTS, { tab: '', res: 1 }));
+    const next = Object.assign({}, K.DEFAULTS);
+    for (const k in K.DEFAULTS) if (k in v) next[k] = v[k];
+    P = next;
+    if (v.tab && TABS[v.tab]) tab = v.tab;
+    if ([1.6, 1, 0.7].includes(v.res)) { RES = v.res; $('res').value = String(v.res); }
+    persist(); buildTabs(); buildControls(); run(true);
+    toast('Settings applied.');
+  } catch (e) { toast(e.message); }
+});
 $('reset').addEventListener('click', () => { P = Object.assign({}, K.DEFAULTS); persist(); buildControls(); run(true); });
 $('res').addEventListener('change', e => { RES = parseFloat(e.target.value); run(false); });
 
@@ -364,6 +390,6 @@ if (renderer) {
 run(true);
 (async function () {
   try { downloads = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { downloads = null; }
-  if (!downloads) { canDownload = false; $('dlPart').hidden = true; $('dlKit').hidden = true; toast('Downloads are not available in this view. Open the page in claude.ai to save files.'); }
+  if (!downloads) toast('Downloads save through your browser. No internet connection is needed once the page has loaded.');
 })();
 })();

@@ -1,5 +1,5 @@
 /* Runs the solid builder off the main thread. */
-importScripts('core.js?v=0.1.2');
+importScripts('core.js?v=0.1.4');
 onmessage = e => {
   try {
     const result = Core.solidify(e.data.groups, e.data.opts, p => postMessage({ progress: p }));

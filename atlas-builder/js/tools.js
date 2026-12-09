@@ -4,6 +4,8 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const DIRECTIONS = { flat: [0, 0], front: [90, 90], side: [90, 0] };
+  const DIRECTION_NAMES = [[0, 0, 'horizontal'], [90, 90, 'front to back'], [90, 0, 'left to right']];
+  const MAX_CUTS = 80, MAX_SERIES = 60;
   const DEFAULT_SPEC = { shape: 'round', dia: 6, w: 10, l: 5, depth: 2, clear: 0.2, turn: 0 };
 
   function create({ state, viewer, app }) {
@@ -14,6 +16,8 @@
     if (!state.magnets) state.magnets = [];
     if (!state.spec) state.spec = Object.assign({}, DEFAULT_SPEC);
     if (state.wall === undefined) state.wall = 1.2;
+    if (state.autoMag === undefined) state.autoMag = false;
+    let autoSig = '';
 
     const isKit = () => !!(base && base.kit);
     /* joint magnets belong to a take-apart kit and mean nothing without one */
@@ -39,7 +43,7 @@
 
     function call(op, args) {
       if (!worker) {
-        worker = new Worker('js/cut.worker.js?v=0.1.2', { type: 'module' });
+        worker = new Worker('js/cut.worker.js?v=0.1.4', { type: 'module' });
         worker.onmessage = e => {
           const w = waiting.get(e.data.id);
           if (!w) return;
@@ -80,7 +84,7 @@
       busy = true; failed = '';
       render(); app.changed();
       timer = setTimeout(() => call('compute', { cuts: state.cuts, magnets: state.magnets, wall: state.wall })
-        .then(r => { if (mine !== generation) return; result = r; busy = false; render(); app.changed(); })
+        .then(r => { if (mine !== generation) return; result = r; busy = false; render(); app.changed(); maybeAuto(); })
         .catch(err => { if (mine === generation) fail(err); }), now ? 0 : 250);
     }
 
@@ -89,12 +93,14 @@
     function pieces() {
       if (!result || busy) return null;
       const seen = {};
+      // one series of parallel cuts and nothing else: pieces are numbered along it
+      const sliced = !isKit() && state.cuts.length > 0 && state.cuts.every(c => c.series && c.series === state.cuts[0].series);
       return result.pieces.map((p, i) => {
         const own = isKit() && base.kit.pieces[p.piece];
         // a kit piece that has also been cut gets a letter after its name
         const nth = own ? (seen[p.piece] = (seen[p.piece] || 0) + 1) : 0;
         return {
-          name: own ? own.name + (p.key ? ' ' + letter(nth - 1) : '') : letter(i),
+          name: own ? own.name + (p.key ? ' ' + letter(nth - 1) : '') : sliced ? 'Slice ' + ([...p.key].filter(c => c === '+').length + 1) : letter(i),
           key: p.key, piece: p.piece, flat: p.flat || (own && !p.key ? own.flat : null), bodies: p.bodies, ml: p.ml,
           parts: p.parts.map(q => ({ v: q.v, f: q.f, colour: base[q.i].colour, name: base[q.i].name }))
         };
@@ -122,7 +128,7 @@
       if (!cut || !base || +$('#explode').value > 0) { viewer.cutPlane(null); return; }
       const b = box();
       viewer.cutPlane({ n: cut.n, d: cut.d, centre: centre(b), size: Math.hypot(...b.size) * 0.85, mode }, (n, d) => {
-        state.cuts[activeCut] = { n, d: +d.toFixed(2) };
+        state.cuts[activeCut] = Object.assign({}, state.cuts[activeCut], { n, d: +d.toFixed(2) });
         dropCutMagnets(activeCut);
         recompute();
       });
@@ -158,19 +164,71 @@
     }
     const set = (id, value) => { const e = $(id); if (document.activeElement !== e) e.value = value; };
 
+    /* Remove cuts by index, together with their magnets, and renumber what is left. */
+    function removeCuts(gone) {
+      const drop = new Set(gone);
+      state.magnets = state.magnets.filter(m => !(m.kind === 'cut' && drop.has(m.cut)));
+      state.magnets.forEach(m => { if (m.kind === 'cut') m.cut -= gone.filter(g => g < m.cut).length; });
+      state.cuts = state.cuts.filter((c, i) => !drop.has(i));
+      activeCut = -1; activeMag = -1;
+      recompute();
+    }
+    /* The planes of a series: every `thick` mm from the low end, as far as the model reaches. */
+    function seriesPlanes(n, thick) {
+      const [lo, hi] = reach(n), out = [];
+      for (let d = lo + thick; d < hi - 0.3 && out.length < MAX_SERIES; d += thick) out.push(+d.toFixed(2));
+      return out;
+    }
+    function seriesNormal() {
+      const way = $('#serDir').value;
+      return way === 'cut' ? (state.cuts[activeCut] && !state.cuts[activeCut].series ? state.cuts[activeCut].n.slice() : null) : normalOf(...DIRECTIONS[way]);
+    }
+    function renderSeries() {
+      const cutOption = $('#serDir').querySelector('[value=cut]');
+      cutOption.disabled = !(state.cuts[activeCut] && !state.cuts[activeCut].series);
+      if (cutOption.disabled && $('#serDir').value === 'cut') $('#serDir').value = 'flat';
+      const n = base && seriesNormal(), thick = parseFloat($('#serThick').value);
+      const planes = n && thick >= 1 ? seriesPlanes(n, thick) : [];
+      $('#serNote').textContent = !base ? 'Press Build solid first, or Add slice series and it will build.' : planes.length ? `${planes.length + 1} slices of ${thick} mm, the last one holds what is left over.` : 'The model is thinner than one slice.';
+      $('#serAdd').disabled = !!base && !planes.length;
+    }
+    function addSeries() {
+      if (!base) { app.needSolid(true).then(ok => { if (ok) addSeries(); }); return; }
+      const n = seriesNormal(), thick = parseFloat($('#serThick').value);
+      if (!n || !(thick >= 1)) { failed = 'Pick a direction and a thickness of at least 1 mm.'; render(); return; }
+      const planes = seriesPlanes(n, thick);
+      if (!planes.length) { failed = 'The model is thinner than one slice.'; render(); return; }
+      if (state.cuts.length + planes.length > MAX_CUTS) { failed = `That would make more than ${MAX_CUTS} cuts in total. Use thicker slices or delete some cuts.`; render(); return; }
+      const id = 1 + Math.max(0, ...state.cuts.map(c => c.series || 0));
+      planes.forEach(d => state.cuts.push({ n: n.slice(), d, series: id, thick }));
+      activeCut = -1;
+      // slices sit flush until spread apart, which looks like nothing happened, so start them slightly apart
+      $('#explode').value = Math.max(12, Math.min(40, Math.round(thick * 2)));
+      recompute();
+    }
+
     function render() {
       if (activeCut >= state.cuts.length) activeCut = state.cuts.length - 1;
       if (activeMag >= state.magnets.length) activeMag = -1;
-      $('#cutList').replaceChildren(...state.cuts.map((c, i) => {
+      const rows = [], seenSeries = new Set();
+      let manual = 0;
+      state.cuts.forEach((c, i) => {
+        if (c.series) {
+          if (seenSeries.has(c.series)) return;
+          seenSeries.add(c.series);
+          const mine = state.cuts.filter(x => x.series === c.series), [t, h] = anglesOf(c.n);
+          const way = DIRECTION_NAMES.find(([a, b]) => a === 0 ? t < 0.5 : Math.abs(a - t) < 0.5 && Math.abs(b - h) < 0.5);
+          rows.push(item(`Series: ${mine.length + 1} slices of ${c.thick} mm, ${way ? way[2] : `tilt ${Math.round(t)}°, heading ${Math.round(h)}°`}`, false, () => {}, () => removeCuts(state.cuts.map((x, k) => x.series === c.series ? k : -1).filter(k => k >= 0))));
+          rows[rows.length - 1].querySelector('button.grow').disabled = true;
+          return;
+        }
         const [t, h] = anglesOf(c.n);
-        return item(`Cut ${i + 1}: tilt ${Math.round(t)}°, heading ${Math.round(h)}°`, i === activeCut,
+        rows.push(item(`Cut ${++manual}: tilt ${Math.round(t)}°, heading ${Math.round(h)}°`, i === activeCut,
           () => { activeCut = i === activeCut ? -1 : i; render(); },
-          () => {
-            dropCutMagnets(i);
-            state.magnets.forEach(m => { if (m.kind === 'cut' && m.cut > i) m.cut--; });
-            state.cuts.splice(i, 1); activeCut = -1; recompute();
-          });
-      }));
+          () => removeCuts([i])));
+      });
+      $('#cutList').replaceChildren(...rows);
+      renderSeries();
       const cut = state.cuts[activeCut];
       $('#cutEdit').hidden = !cut;
       if (cut && base) {
@@ -200,15 +258,16 @@
       $('#magPlace').disabled = !base;
       // stays enabled while cutting: leaving a number box re-cuts, and must not swallow the click
       $('#magAuto').disabled = !base || !state.cuts.length;
+      $('#magAutoOn').checked = !!state.autoMag;
       $('#magClearAll').hidden = !state.magnets.length;
-      $('#toolStatus').textContent = failed || (busy ? 'Cutting…' : placing ? 'Click a cut face or any surface. Spread the pieces to reach cut faces.' : !base && active() ? 'Press Build solid to apply these.' : '');
+      $('#toolStatus').textContent = failed || (busy ? 'Cutting…' : placing ? 'Click a cut face or any surface. Spread the pieces to reach cut faces.' : !base && active() ? 'Press Build solid to apply these.' : state.cuts.some(c => c.series) && +$('#explode').value === 0 ? 'Slices sit flush together. Drag Spread pieces to separate them.' : '');
       $('#toolStatus').className = failed ? 'bad' : 'note';
       showPlane(); showMarks();
     }
 
     function addCut() {
       if (!base) { app.needSolid(true).then(ok => { if (ok) addCut(); }); return; }
-      if (state.cuts.length >= 6) { failed = 'Six cuts is the most this tool applies.'; render(); return; }
+      if (state.cuts.filter(c => !c.series).length >= 6 || state.cuts.length >= MAX_CUTS) { failed = 'Six single cuts is the most; use a slice series for more.'; render(); return; }
       const n = normalOf(...DIRECTIONS.flat);
       state.cuts.push({ n, d: +dot(n, centre(box())).toFixed(2) });
       activeCut = state.cuts.length - 1;
@@ -230,6 +289,27 @@
       state.cuts[activeCut].d = +d.toFixed(2);
       dropCutMagnets(activeCut);
       recompute();
+    }
+
+    /* Pockets on every cut face that has room. */
+    function runAuto() {
+      const mine = generation, count = +$('#magCount').value || 2;
+      busy = true; render(); app.changed();
+      call('auto', { cuts: state.cuts, spec: state.spec, count, wall: state.wall, max: Math.max(32, state.cuts.length * count), avoid: state.magnets.filter(m => m.kind !== 'cut') }).then(found => {
+        if (mine !== generation) return;
+        state.magnets = state.magnets.filter(m => m.kind !== 'cut').concat(found);
+        activeMag = -1;
+        recompute(true);
+        if (!found.length) { failed = 'No cut face has room for that size with the minimum wall. Try a smaller magnet or thicker pieces.'; render(); }
+      }).catch(fail);
+    }
+    /* With "automatic" on, new or moved cuts get their pockets once the cut is done. */
+    function maybeAuto() {
+      if (!state.autoMag || !base || !state.cuts.length || busy) return;
+      const sig = JSON.stringify([state.cuts, state.spec, $('#magCount').value, state.wall]);
+      if (sig === autoSig) return;
+      autoSig = sig;
+      runAuto();
     }
 
     /* A click on the model while placing. */
@@ -263,6 +343,8 @@
 
     function wire() {
       $('#cutAdd').onclick = addCut;
+      $('#serAdd').onclick = addSeries;
+      $('#serDir').onchange = renderSeries; $('#serThick').oninput = renderSeries;
       document.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => turnCut(normalOf(...DIRECTIONS[b.dataset.dir])));
       const angle = () => {
         const t = parseFloat($('#cutTilt').value), h = parseFloat($('#cutHeading').value);
@@ -302,17 +384,8 @@
       };
       $('#magPlace').onclick = () => { placing = !placing; activeMag = -1; activeCut = -1; render(); };
       $('#magClearAll').onclick = () => { state.magnets = []; activeMag = -1; recompute(); };
-      $('#magAuto').onclick = () => {
-        const mine = generation;
-        busy = true; render(); app.changed();
-        call('auto', { cuts: state.cuts, spec: state.spec, count: +$('#magCount').value || 2, wall: state.wall, avoid: state.magnets.filter(m => m.kind !== 'cut') }).then(found => {
-          if (mine !== generation) return;
-          state.magnets = state.magnets.filter(m => m.kind !== 'cut').concat(found);
-          activeMag = -1;
-          recompute(true);
-          if (!found.length) { failed = 'No cut face has room for that size with the minimum wall. Try a smaller magnet or move the cut.'; render(); }
-        }).catch(fail);
-      };
+      $('#magAuto').onclick = () => runAuto();
+      $('#magAutoOn').onchange = e => { state.autoMag = e.target.checked; autoSig = ''; app.save(); if (state.autoMag) { if (result && !busy) maybeAuto(); else if (state.cuts.length && base) recompute(true); } };
     }
 
     /* Selection, size or orientation changed, so positions no longer mean anything. */

@@ -165,6 +165,20 @@
     });
     $('#reset').addEventListener('click', () => { P = Object.assign({}, G.DEFAULTS, AXIS_DEFAULTS[P.axis], STYLE_DEFAULTS[P.style], { axis: P.axis, mode: P.mode, style: P.style }); syncControls(); schedule(); save(); });
     $('#viewbtns').addEventListener('click', e => { const v = e.target.dataset && e.target.dataset.v; if (v) setView(v, e.target); });
+    $('#cfgCopy').addEventListener('click', async () => {
+      const code = CPConfig.encode('bm', P);
+      $('#cfgIn').value = code;
+      note(await CPConfig.copy(code) ? 'Settings code copied. Paste it into this box on another computer and press Apply.' : 'Select the code in the box and copy it.');
+    });
+    $('#cfgApply').addEventListener('click', () => {
+      try {
+        const v = CPConfig.decode($('#cfgIn').value, 'bm', P);
+        if (!AXIS_DEFAULTS[v.axis || P.axis] || !['fixed', 'sliding'].includes(v.mode || P.mode) || !STYLE_DEFAULTS[v.style || P.style]) throw new Error('The code has a model type this version does not know.');
+        Object.assign(P, v); P.manual = typeof P.manual === 'string' ? P.manual : '';
+        syncControls(); frameNext = true; schedule(); save();
+        note('Settings applied.');
+      } catch (e) { note(e.message); }
+    });
     $('#dl').addEventListener('click', download);
     $('#dlset').addEventListener('click', saveSettings);
     syncControls();

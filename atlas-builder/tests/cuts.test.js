@@ -74,3 +74,15 @@ test('automatic placement stays on the cut face with the minimum wall', async ()
   }
   assert.strictEqual(k.auto({ cuts: [{ n: [0, 0, 1], d: 15 }], spec: Object.assign({}, spec, { dia: 40 }), count: 2, wall: 1.2 }).length, 0);
 });
+
+test('a series of parallel cuts makes one more slice than there are cuts, each the right thickness', async () => {
+  const k = await kernel();
+  k.load([box(30, 30, 30)]);
+  const cuts = [5, 10, 15, 20, 25].map(d => ({ n: [0, 0, 1], d, series: 1, thick: 5 }));
+  const r = k.compute({ cuts, magnets: [], wall: 1.2 });
+  assert.strictEqual(r.pieces.length, 6);
+  r.pieces.forEach(closed);
+  r.pieces.forEach(p => assert.ok(Math.abs(p.ml - 4.5) < 0.01, String(p.ml)));
+  // slice number = how many planes lie below it, which is the count of '+' in its key
+  assert.deepStrictEqual(r.pieces.map(p => [...p.key].filter(c => c === '+').length).sort(), [0, 1, 2, 3, 4, 5]);
+});

@@ -13,7 +13,7 @@
   const state = {
     pack: 'male', sets: {}, catColours: {}, partColours: {},
     scale: 100, rot: [0, 0, 0], printer: 0, thicken: 0.4, voxel: 0.4, merge: false,
-    schemes: [], groupColours: {}, cuts: [], magnets: [], spec: null, wall: 1.2, layflat: true, kit: null
+    schemes: [], groupColours: {}, boneExplode: 0, cuts: [], magnets: [], spec: null, wall: 1.2, layflat: true, kit: null
   };
   let pack, viewer, packList = [], tab = 'organs', picked = null, built = null, size = [0, 0, 0];
   let version = 0, worker = null, downloads = null, hosted = false, tools = null, buildWaiters = [];
@@ -191,10 +191,40 @@
   }
 
   /* ---------- geometry ---------- */
+  /* ---------- skull explode ---------- */
+  const SKULL_BONE = /^(frontal|occipital|sphenoid|ethmoid) bone$|^(left |right )(parietal|temporal|zygomatic|nasal|palatine|lacrimal) bone$|^(left |right )maxilla$|^mandible$|^vomer$| tooth$/i;
+  const isSkullPart = i => ['bone', 'tooth', 'eye'].includes(pack.parts[i].cat) && SKULL_BONE.test(pack.parts[i].name);
+  const skullParts = ids => ids.filter(isSkullPart);
+  /* Each bone moves straight away from the middle of the skull. Teeth follow the jaw they sit in. */
+  function explodeSkull(meshes) {
+    const k = state.boneExplode / 100, bones = meshes.filter(m => isSkullPart(m.id));
+    if (!k || bones.length < 3) return;
+    const centreOf = v => { const b = Core.bounds([v]); return b.lo.map((x, a) => (x + b.hi[a]) / 2); };
+    const all = Core.bounds(bones.map(m => m.v)), mid = all.lo.map((x, a) => (x + all.hi[a]) / 2), R = Math.hypot(...all.size) / 2;
+    const down = Core.orient(0, -1, 0, state.rot), forward = Core.orient(0, 0, 1, state.rot);
+    const byName = new Map(bones.map(m => [pack.parts[m.id].name.toLowerCase(), m]));
+    const moves = bones.map(m => {
+      const name = pack.parts[m.id].name.toLowerCase(), tooth = /^(left|right) (upper|lower)/.exec(name);
+      const jaw = tooth && (tooth[2] === 'lower' ? byName.get('mandible') : byName.get(tooth[1] + ' maxilla'));
+      const c = centreOf((jaw || m).v);
+      let d = c.map((x, a) => x - mid[a]);
+      const len = Math.hypot(...d);
+      // bones that sit on the middle (sphenoid, ethmoid, vomer) go down and a little forward
+      if (len < 0.12 * R) d = down.map((x, a) => x + forward[a] * 0.4);
+      const s = k * R * 1.1 / (Math.hypot(...d) || 1);
+      return d.map(x => x * s);
+    });
+    bones.forEach((m, n) => { for (let i = 0; i < m.v.length; i++) m.v[i] += moves[n][i % 3]; });
+  }
+  function renderBones() {
+    const n = skullParts(selectedIndices()).length;
+    $('#boneSection').hidden = n < 3;
+  }
   async function printMeshes(ids) {
     const raw = await Promise.all(ids.map(i => Data.mesh(pack, i)));
     const meshes = raw.map((m, k) => ({ id: ids[k], v: Core.toPrint(m.v, state.scale / 100, state.rot), f: m.f }));
     if (!meshes.length) return { meshes, size: [0, 0, 0] };
+    explodeSkull(meshes);
     const b = Core.bounds(meshes.map(m => m.v));
     const shift = [-(b.lo[0] + b.hi[0]) / 2, -(b.lo[1] + b.hi[1]) / 2, -b.lo[2]];
     for (const m of meshes) for (let i = 0; i < m.v.length; i++) m.v[i] += shift[i % 3];
@@ -223,7 +253,7 @@
       if (mine !== version) return;
       status(`${err.message}. Serve this folder over http (see README) and reload.`, 'bad');
     }
-    renderSize(); renderChecks(); renderPicked();
+    renderSize(); renderChecks(); renderPicked(); renderBones();
   }
   /* the built solid, or its cut pieces */
   function showSolid() {
@@ -252,13 +282,13 @@
       if (pieces) {
         const plate = arrange(pieces);
         if (built.kit) say(`${plural(pieces.length, 'piece')} in the kit.`);
-        else say(`${plural(pieces.length, 'piece')} after cutting, about ${pieces.map(p => `${p.name}: ${p.ml.toFixed(0)} mL`).join(', ')}.`);
+        else say(`${plural(pieces.length, 'piece')} after cutting, ${pieces.length > 8 ? `totalling ${pieces.reduce((t, p) => t + p.ml, 0).toFixed(0)} mL` : 'about ' + pieces.map(p => `${p.name}: ${p.ml.toFixed(0)} mL`).join(', ')}.`);
         if (plate.tall.length) say(`Piece ${plate.tall.join(', ')} is larger than the ${PRINTERS[state.printer][0]} build volume. Add a cut or reduce the scale.`, 'bad');
         else if (built.kit) say(`Export makes ${plural(plate.plates, 'plate')}, one 3MF each, with at most 4 colours per plate.`, 'good');
         else if (plate.plates > 1) say('The pieces need more than one plate. Move them in your slicer.', 'warn');
         else say(`All pieces fit on one ${PRINTERS[state.printer][0]} plate.`, 'good');
         const loose = pieces.filter(p => p.bodies > 1);
-        if (loose.length) say(`Loose bits within piece ${loose.map(p => p.name).join(', ')}. Move the cut or add thickening.`, 'warn');
+        if (loose.length) say(`Loose bits within ${loose.length > 6 ? `${loose.length} pieces, including ${loose.slice(0, 4).map(p => p.name).join(', ')}` : 'piece ' + loose.map(p => p.name).join(', ')}. Move the cut or add thickening.`, 'warn');
         if (tools.warnings) say(`${plural(tools.warnings, 'magnet pocket')} with a problem, shown in red.`, 'bad');
       } else if (size.some((s, a) => s > bed[a] + 0.01)) say(`Too big for ${PRINTERS[state.printer][0]} (${bed.join(' × ')} mm). Use Fit to printer or turn the model.`, 'bad');
       else say(`Fits ${PRINTERS[state.printer][0]}.`, 'good');
@@ -346,7 +376,7 @@
           name: state.merge ? 'Fused model' : names.length > 3 ? `${names.slice(0, 3).join(', ')} and more` : names.join(' and ')
         }];
       }));
-      worker = new Worker('js/solid.worker.js?v=0.1.2');
+      worker = new Worker('js/solid.worker.js?v=0.1.4');
       renderChecks();
       $('#progress').hidden = false; $('#progress').value = 0;
       const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 9e6 : 18e6;
@@ -381,7 +411,7 @@
   /* ---------- take-apart kit ---------- */
   /* lesions for this organ; a clicked spot only counts at the scale and turn it was clicked at */
   const pathSig = () => state.scale + '/' + JSON.stringify(state.rot);
-  const pathEntries = organ => state.kit.path.filter(e => e.organ === organ.key).map(e => Object.assign({}, e, { at: e.at && e.at.sig === pathSig() ? e.at : undefined }));
+  const pathEntries = organ => !TakeApart.pathology ? [] : state.kit.path.filter(e => e.organ === organ.key).map(e => Object.assign({}, e, { at: e.at && e.at.sig === pathSig() ? e.at : undefined }));
   let placing = null, zshift = 0;
   async function buildKit() {
     const sel = TakeApart.kit(pack, selectedIndices()), ids = sel.ids, organ = sel.organ;
@@ -396,7 +426,7 @@
       // same inputs as last time: keep the magnets as the user left them
       const sig = JSON.stringify([organ.key, state.pack, set().slice().sort(), state.scale, state.rot, state.thicken, state.kit.split, spec, count, state.wall, pathEntries(organ)]);
       const kept = sig === state.kit.sig && state.magnets.some(m => m.kind === 'joint');
-      worker = new Worker('js/kit.worker.js?v=0.1.2');
+      worker = new Worker('js/kit.worker.js?v=0.1.4');
       renderChecks();
       $('#progress').hidden = false; $('#progress').value = 0;
       const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 8e6 : 14e6;
@@ -628,18 +658,21 @@
     state.thicken = num(r.thicken, 0, 5, 0.4);
     state.voxel = num(r.voxel, 0.1, 3, 0.4);
     state.merge = !!r.merge;
+    state.autoMag = !!r.autoMag;
+    state.boneExplode = num(r.boneExplode, 0, 100, 0);
     state.layflat = r.layflat !== false;
     state.schemes = (Array.isArray(r.schemes) ? r.schemes : []).filter(x => x === 'each' || Schemes.list.some(s => s.id === x));
     state.groupColours = colours(r.groupColours);
     const vec = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
-    state.cuts.splice(0, state.cuts.length, ...(Array.isArray(r.cuts) ? r.cuts : []).filter(c => c && vec(c.n) && Number.isFinite(c.d)).slice(0, 6));
+    state.cuts.splice(0, state.cuts.length, ...(Array.isArray(r.cuts) ? r.cuts : []).filter(c => c && vec(c.n) && Number.isFinite(c.d)).slice(0, 80)
+      .map(c => Number.isInteger(c.series) && c.series > 0 && c.thick >= 1 ? { n: c.n, d: c.d, series: c.series, thick: +c.thick } : { n: c.n, d: c.d }));
     const spec = m => ({
       shape: m.shape === 'block' ? 'block' : 'round', dia: num(m.dia, 1, 40, 6), w: num(m.w, 1, 60, 10), l: num(m.l, 1, 60, 5),
       depth: num(m.depth, 0.5, 30, 2), clear: num(m.clear, 0, 2, 0.2), turn: num(m.turn, -180, 180, 0)
     });
     state.spec = spec(r.spec || {});
     state.wall = num(r.wall, 0.4, 10, 1.2);
-    state.magnets = (Array.isArray(r.magnets) ? r.magnets : []).filter(m => m && vec(m.p) && vec(m.n) && (m.kind !== 'cut' || state.cuts[m.cut])).slice(0, 64)
+    state.magnets = (Array.isArray(r.magnets) ? r.magnets : []).filter(m => m && vec(m.p) && vec(m.n) && (m.kind !== 'cut' || state.cuts[m.cut])).slice(0, 200)
       .map(m => Object.assign(spec(m), { p: m.p, n: m.n, kind: ['cut', 'joint'].includes(m.kind) ? m.kind : 'surface' },
         m.kind === 'cut' ? { cut: m.cut } : {},
         m.kind === 'joint' && Array.isArray(m.joint) ? { joint: m.joint.slice(0, 2).map(String) } : {}));
@@ -647,7 +680,7 @@
   }
   function syncControls() {
     $('#printer').value = state.printer; $('#scale').value = state.scale;
-    $('#thicken').value = state.thicken; $('#voxel').value = state.voxel; $('#merge').checked = state.merge; $('#layflat').checked = state.layflat;
+    $('#thicken').value = state.thicken; $('#voxel').value = state.voxel; $('#merge').checked = state.merge; $('#boneExplode').value = state.boneExplode; $('#layflat').checked = state.layflat;
   }
 
   async function loadPack(id, keepCuts) {
@@ -698,6 +731,12 @@
       state[key] = Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : state[key];
       e.target.value = state[key]; save();
       if (built || worker) invalidate();
+    };
+    let boneTimer = null;
+    $('#boneExplode').oninput = e => {
+      state.boneExplode = +e.target.value; save();
+      clearTimeout(boneTimer);
+      boneTimer = setTimeout(() => { tools.reset(); invalidate(false); }, 120);
     };
     $('#merge').onchange = e => { state.merge = e.target.checked; save(); if (built || worker) invalidate(); };
     $('#build').onclick = build;

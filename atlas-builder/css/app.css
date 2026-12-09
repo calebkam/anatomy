@@ -35,6 +35,8 @@ button, select, input[type=search], input[type=number] { background: var(--raise
 button { cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .45; cursor: default; }
+button.danger { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.danger:hover:not(:disabled) { filter: brightness(1.12); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
@@ -110,3 +112,4 @@ button.on, button[aria-pressed=true].grow, #magPlace[aria-pressed=true] { border
 #pathList .path input[type=range] { width: 100%; }
 .field select#pathSelect { flex: 1; min-width: 0; }
 select option { background: var(--panel); color: var(--fg); }
+h3 { font-size: 13px; font-weight: 600; margin: 14px 0 4px; }

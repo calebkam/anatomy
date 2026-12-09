@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Brain Matrix Generator</title>
-<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg?v=0.1.2">
+<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg?v=0.1.4">
 <meta name="color-scheme" content="dark light">
-<script src="../shared/theme.js?v=0.1.2"></script>
-<script src="../shared/versions.js?v=0.1.2"></script>
+<script src="../shared/theme.js?v=0.1.4"></script>
+<script src="../shared/versions.js?v=0.1.4"></script>
 <style>html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 </head>
 <body>
@@ -83,6 +83,9 @@
   .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-size: 13px; padding: 9px 14px; }
   .btn:disabled { opacity: .5; cursor: default; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cfg { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .cfgin { display: flex; gap: 6px; }
+  .cfgin input { flex: 1; min-width: 0; font: 12px var(--mono, ui-monospace, Menlo, Consolas, monospace); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
   .tile { padding: 10px 12px; }
   .tile b { display: block; font: 500 17px var(--mono); font-variant-numeric: tabular-nums; }
@@ -119,6 +122,10 @@
       <button class="btn" type="button" id="dlset">Save settings</button>
       <button class="btn" type="button" id="reset">Reset</button>
     </div>
+    <div class="cfg">
+      <button class="btn" type="button" id="cfgCopy" title="Copy every setting as one line of text">Copy settings code</button>
+      <div class="cfgin"><input type="text" id="cfgIn" placeholder="Paste a settings code" autocomplete="off" spellcheck="false" aria-label="Settings code to apply"><button class="btn" type="button" id="cfgApply">Apply</button></div>
+    </div>
     <p class="note" id="dlnote"></p>
   </form>
   <div class="right">
@@ -145,10 +152,11 @@
     </div>
   </div>
 </div>
-<script src="../shared/vendor/three.min.js?v=0.1.2"></script>
-<script src="engine.js?v=0.1.2"></script>
-<script src="manifold.js?v=0.1.2"></script>
-<script src="app.js?v=0.1.2"></script>
-<script src="../shared/nav.js?v=0.1.2"></script>
+<script src="../shared/vendor/three.min.js?v=0.1.4"></script>
+<script src="../shared/config.js?v=0.1.4"></script>
+<script src="engine.js?v=0.1.4"></script>
+<script src="manifold.js?v=0.1.4"></script>
+<script src="app.js?v=0.1.4"></script>
+<script src="../shared/nav.js?v=0.1.4"></script>
 </body>
 </html>

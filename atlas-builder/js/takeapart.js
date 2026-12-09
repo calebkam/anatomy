@@ -73,7 +73,7 @@
   /* Pathology: pick a condition, then size it, say whether it comes off, or click the organ to place it. */
   function renderPathology(state, organ) {
     const cat = Pathology.catalogue[organ.key] || [];
-    const show = cat.length > 0;
+    const show = PATHOLOGY_UI && cat.length > 0;
     $('#pathTitle').hidden = $('#pathNote').hidden = $('#pathList').hidden = $('#pathSelect').parentElement.hidden = !show;
     if (!show) return;
     $('#pathNote').textContent = 'The five conditions most often taught for this system. Sizes are real-life millimetres and follow the print scale. A lesion either shares the organ piece as its own colour, or comes off as a piece with a magnet. Pick one, add it, and click the organ to move it, then build.';
@@ -111,6 +111,8 @@
     }));
   }
 
+  /* Pathology is kept in the code and in saved recipes but not offered in the interface for now. */
+  const PATHOLOGY_UI = false;
   function restore(state, saved) {
     const out = defaults(), r = saved || {};
     for (const key of Object.keys(out.split)) if (r.split && typeof r.split[key] === 'boolean') out.split[key] = r.split[key];
@@ -125,5 +127,5 @@
     state.kit = out;
   }
 
-  root.TakeApart = { render, restore, defaults, colourOf, kit: kitFor, classify, onChange: null, onColour: null, onPlace: null };
+  root.TakeApart = { pathology: PATHOLOGY_UI, render, restore, defaults, colourOf, kit: kitFor, classify, onChange: null, onColour: null, onPlace: null };
 })(this);

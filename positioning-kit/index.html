@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Positioning Kit Generator</title>
-<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg?v=0.1.2">
+<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg?v=0.1.4">
 <meta name="color-scheme" content="dark light">
-<script src="../shared/theme.js?v=0.1.2"></script>
-<script src="../shared/versions.js?v=0.1.2"></script>
+<script src="../shared/theme.js?v=0.1.4"></script>
+<script src="../shared/versions.js?v=0.1.4"></script>
 <style>html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 </head>
 <body>
@@ -79,6 +79,9 @@ select { font: inherit; color: var(--ink); background: var(--bg); border: 1px so
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
 .btn:disabled { opacity: 0.55; cursor: progress; }
 .note { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.cfg { display: flex; flex-direction: column; gap: 8px; }
+.cfgin { display: flex; gap: 6px; }
+.cfgin input { flex: 1; min-width: 0; font: 12px var(--font-mono); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
 .toast { min-height: 18px; font: 12px var(--font-mono); color: var(--muted); margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
@@ -111,6 +114,10 @@ select { font: inherit; color: var(--ink); background: var(--bg); border: 1px so
         <button class="btn primary" id="dlPart">Download this part</button>
         <button class="btn" id="dlKit">Download the whole kit</button>
         <button class="btn" id="reset">Reset to defaults</button>
+        <div class="cfg">
+          <button class="btn" id="cfgCopy" title="Copy every setting as one line of text">Copy settings code</button>
+          <div class="cfgin"><input type="text" id="cfgIn" placeholder="Paste a settings code" autocomplete="off" spellcheck="false" aria-label="Settings code to apply"><button class="btn" id="cfgApply">Apply</button></div>
+        </div>
         <p class="toast" id="toast" role="status"></p>
         <p class="note">Downloads arrive as a .zip with the .stl files and a parameters.json inside. Fine gives the smoothest print files and takes a few seconds longer. Dimensions are in millimetres. Every part is exported in its print orientation: upright, flat face on the bed. Only the head cradle needs supports. To grip the bench, stick a silicone or rubber sheet to the flat underside of the base.</p>
       </div>
@@ -118,9 +125,10 @@ select { font: inherit; color: var(--ink); background: var(--bg); border: 1px so
   </div>
 </div>
 
-<script src="../shared/vendor/three.min.js?v=0.1.2"></script>
-<script src="core.js?v=0.1.2"></script>
-<script src="app.js?v=0.1.2"></script>
-<script src="../shared/nav.js?v=0.1.2"></script>
+<script src="../shared/vendor/three.min.js?v=0.1.4"></script>
+<script src="../shared/config.js?v=0.1.4"></script>
+<script src="core.js?v=0.1.4"></script>
+<script src="app.js?v=0.1.4"></script>
+<script src="../shared/nav.js?v=0.1.4"></script>
 </body>
 </html>
