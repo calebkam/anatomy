@@ -83,16 +83,17 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
       <li>three.js r128, with OrbitControls and TransformControls (MIT licence). <a href="https://threejs.org">threejs.org</a></li>
       <li>Manifold geometry kernel 3.2.1 (Apache-2.0 licence), used for exact cuts and magnet pockets. <a href="https://github.com/elalish/manifold">github.com/elalish/manifold</a></li>
       <li>DICOM to 3D: dicom-parser 1.8.12 (MIT), fflate (MIT), meshoptimizer (MIT), OpenJPEG (BSD) for JPEG 2000 and CharLS (BSD) for JPEG-LS, both compiled to WebAssembly.</li>
-      <li>Clipper 6.4.2 polygon clipping library by Angus Johnson (Boost Software License), in its JavaScript port, used by the Layerline Slicer. <a href="https://sourceforge.net/projects/jsclipper/">sourceforge.net/projects/jsclipper</a></li>
     </ul></div>
   </section>
 </div>
 <script>
 /* Newest release first. One list for the whole site: rel = [version, date, [[tool, text], ...]] */
-const SITE = 'Site', AB = 'Atlas Builder', PK = 'Positioning Kit Generator', BM = 'Brain Matrix Generator', DC = 'DICOM to 3D', SL = 'Layerline Slicer';
+const SITE = 'Site', AB = 'Atlas Builder', PK = 'Positioning Kit Generator', BM = 'Brain Matrix Generator', DC = 'DICOM to 3D', PV = '3D Model Preview', SL = 'Layerline Slicer';
 const REL = [
   ['0.2.0', '2026-12-12', [
-    [DC, 'New tool: DICOM to 3D. Open a CT or MRI folder, files or zip, view axial, coronal and sagittal slices, pick bone, skin or soft tissue, trim, separate touching parts and save STL or colour 3MF. Marked Beta: tested on synthetic scans only.'],
+    [DC, 'New tool: DICOM to 3D. Open a CT or MRI folder, files or zip, view axial, coronal and sagittal slices, pick bone, skin or soft tissue, trim, separate touching parts and save STL or colour 3MF. Marked In development: tested on synthetic scans only.'],
+    [PV, 'Layerline Slicer is now 3D Model Preview: it only previews STL, OBJ and 3MF models. Slicing, layer preview and G-code export are removed.'],
+    [AB, 'Promoted to Beta.'],
     [SITE, 'Home page: new From scans group, and the Atlas Builder description no longer mentions pathology.']]],
   ['0.1.4b', '2026-12-10', [
     [SITE, 'The changelog page is now Changelog and References: the sources of the anatomical models and software, and a Cite our work section (details to be confirmed).'],
@@ -138,7 +139,7 @@ const REL = [
     [BM, 'Geometry cuts use a WebAssembly Manifold boolean kernel.'],
     [SL, 'Load STL, OBJ or 3MF; organic supports; layer-by-layer preview; G-code export with machine start and end code from the vendor profiles.']]]
 ];
-const TOOLS = [SITE, AB, PK, BM, DC, SL];
+const TOOLS = [SITE, AB, PK, BM, DC, PV, SL];
 const $ = s => document.querySelector(s), esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let show = 'all';
 function render() {

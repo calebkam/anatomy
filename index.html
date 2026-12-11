@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Anatomy Print</title>
 <link rel="icon" type="image/svg+xml" href="shared/favicon.svg?v=0.2.0">
-<meta name="description" content="Browser tools for anatomy teaching: prepare and present cadaveric material, build 3D-printable teaching models from anatomical atlases, and slice them for print. Everything runs locally in your browser.">
+<meta name="description" content="Browser tools for anatomy teaching: prepare and present cadaveric material, build 3D-printable teaching models from anatomical atlases, and preview them in 3D. Everything runs locally in your browser.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <script src="shared/theme.js?v=0.2.0"></script>
 <script src="shared/versions.js?v=0.2.0"></script>
@@ -90,7 +90,7 @@ footer a:hover{color:var(--blue)}
 <section class="hero edge">
   <h1>Anatomy tools that run in <span class="hl">your</span> <span class="hb">browser.</span></h1>
   <div class="sub">
-    <p>For anatomy staff and teachers: prepare and present cadaveric material, turn anatomical atlases or CT and MRI scans into 3D-printed teaching models, then slice them for your printer. No install, no server, and nothing you enter leaves your machine.</p>
+    <p>For anatomy staff and teachers: prepare and present cadaveric material, turn anatomical atlases or CT and MRI scans into 3D-printed teaching models, then preview them in 3D. No install, no server, and nothing you enter leaves your machine.</p>
     <div class="facts" aria-label="At a glance"><span class="fact">5 tools</span><span class="fact">Male and female atlases</span><span class="fact">Multicolour 3MF</span><span class="fact">Runs offline</span></div>
   </div>
 </section>
@@ -102,10 +102,10 @@ footer a:hover{color:var(--blue)}
 <script>
 /* Add a tool: append one object to TOOLS. group decides the heading it appears under. */
 const GROUPS = [
-  { id: 'prep', title: 'Cadaveric preparation and presentation', blurb: 'Supports and slicing aids for specimens on the bench and in the lab.' },
   { id: 'teach', title: 'Teaching models', blurb: 'Printable anatomy built from open atlases, ready to take apart and hand round.' },
   { id: 'scan', title: 'From scans', blurb: 'CT and MRI scans turned into printable models.' },
-  { id: 'print', title: 'Print', blurb: 'From model to G-code for your printer.' }
+  { id: 'prep', title: 'Cadaveric preparation and presentation', blurb: 'Supports and slicing aids for specimens on the bench and in the lab.' },
+  { id: 'preview', title: 'Preview', blurb: 'Look over a model before you print it.' }
 ];
 const TOOLS = [
   { group: 'prep', name: 'Positioning Kit Generator', href: 'positioning-kit/', icon: 'kit',
@@ -116,13 +116,13 @@ const TOOLS = [
     text: 'Printing anatomical parts for learning and teaching. Pick organs or structures from a male or female anatomical atlas, colour them by region, cut them apart, add magnet pockets, take the brain, heart, lungs and kidneys apart into pieces, and export multicolour 3MF or STL files.' },
   { group: 'scan', name: 'DICOM to 3D', href: 'dicom/', icon: 'scan',
     text: 'Open a CT or MRI scan folder or zip, view the slices, pick bone, skin or soft tissue, trim and separate parts, then save STL or colour 3MF. Files stay on your device.' },
-  { group: 'print', name: 'Layerline Slicer', href: 'slicer/', icon: 'slicer',
-    text: 'A 3D print slicer for the Bambu Lab H2S and P2S and the Elegoo Centauri Carbon. Load STL, OBJ or 3MF, add organic supports, preview every layer and export G-code.' }
+  { group: 'preview', name: '3D Model Preview', href: 'preview/', icon: 'preview',
+    text: 'Preview 3D models on a plate. Load STL, OBJ or 3MF files, then move, rotate, scale and arrange them and look at them from any side. Files stay on your device.' }
 ];
 const ICONS = {
   scan: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="4.5"/><path d="M12 7.5v9M7.5 12h9"/>',
   kit: '<path d="M3 17h18"/><path d="M5 17c0-4 3-7 7-7s7 3 7 7"/><path d="M9 17v-3M15 17v-3"/>',
-  slicer: '<path d="M4 8l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/>',
+  preview: '<path d="M4 8l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/>',
   atlas: '<circle cx="12" cy="7" r="3"/><path d="M7 21v-6a5 5 0 0 1 10 0v6"/><path d="M9 12l-3 2M15 12l3 2"/>',
   brain: '<path d="M12 5v14"/><path d="M12 6c-2-2.5-6-1.5-6 1.5-2 .5-2.5 3.5-.5 4.5-1 2 .5 4.5 3 4 .5 2 3.5 2.5 3.5 0"/><path d="M12 6c2-2.5 6-1.5 6 1.5 2 .5 2.5 3.5.5 4.5 1 2-.5 4.5-3 4-.5 2-3.5 2.5-3.5 0"/>'
 };

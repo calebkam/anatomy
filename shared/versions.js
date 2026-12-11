@@ -4,7 +4,7 @@ window.CP_VERSIONS = {
   site: '0.2.0',
   'positioning-kit': '0.1.3',
   'brain-matrix': '0.1.3',
-  'slicer': '0.1.0',
+  'preview': '0.1.0',
   'atlas-builder': '0.1.4b',
   'dicom': '0.1.0'
 };
@@ -12,9 +12,9 @@ window.CP_VERSIONS = {
 window.CP_STATUS = {
   'positioning-kit': 'stable',
   'brain-matrix': 'stable',
-  'slicer': 'stable',
-  'atlas-builder': 'dev',
-  'dicom': 'beta'
+  'preview': 'stable',
+  'atlas-builder': 'beta',
+  'dicom': 'dev'
 };
 /* Display text: a number such as "0.1.2a" is shown as "v0.1.2a". */
 window.cpVer = function (v) { return /^\d/.test(v) ? 'v' + v : v; };

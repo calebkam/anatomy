@@ -1,6 +1,6 @@
 # Anatomy Print
 
-Browser-based tools for anatomy teaching: preparing and presenting cadaveric material, printing teaching models, and slicing them. Static files only: no build step, no server code, nothing leaves the browser. Dark by default with an orange accent; every page has a light/dark switch that is remembered (`localStorage`, key `cp-theme`).
+Browser-based tools for anatomy teaching: preparing and presenting cadaveric material, printing teaching models, and previewing 3D models. Static files only: no build step, no server code, nothing leaves the browser. Dark by default with an orange accent; every page has a light/dark switch that is remembered (`localStorage`, key `cp-theme`).
 
 | Tool | Folder | What it does |
 |---|---|---|
@@ -9,7 +9,7 @@ Browser-based tools for anatomy teaching: preparing and presenting cadaveric mat
 | Brain Matrix Generator | `brain-matrix/` | Brain slicing matrices (fixed block or sliding halves); STL download |
 | Atlas Builder | `atlas-builder/` | Printing anatomical parts for learning and teaching: pick structures from male and female atlases, colour by region, cut, magnet pockets, take-apart kits (brain, heart and vessels, airway and lungs, kidneys and bladder), slice series, skull explode, multicolour 3MF and STL |
 | DICOM to 3D | `dicom/` | CT and MRI scans to printable models: slice views, tissue presets, trim, separate parts, STL and colour 3MF; all in the browser |
-| Layerline Slicer | `slicer/` | Draft 3D print slicer for the Bambu Lab H2S, P2S and Elegoo Centauri Carbon: STL/OBJ/3MF, layer preview, G-code export |
+| 3D Model Preview | `preview/` | View STL, OBJ and 3MF models on a plate: move, rotate, scale, arrange, orbit. No slicing |
 | Changelog and References | `changelog/` | What changed in each release, the sources of the models and software, and the citation note; add an entry here with every release |
 | Shared | `shared/` | `theme.js`, `nav.js`, `config.js` (settings codes) and one copy of three.js r128 used by the 3D tools |
 
@@ -58,8 +58,6 @@ Counting restarted at 0.1.0 on 7 December 2026, when all earlier changes were co
 - Atlas Builder data: BodyParts3D (CC BY 4.0, plus 91 structures CC BY-SA 2.1 JP) and the HuBMAP Human Reference Atlas (CC BY 4.0). Full credits in `atlas-builder/ATTRIBUTION.md`; keep them with any models you share. Manifold 3.2.1 (Apache-2.0) is in `atlas-builder/vendor/`.
 
 - three.js r128 (MIT), `shared/vendor/three.min.js`.
-- `slicer/printers.js` holds machine start/end G-code taken from Bambu Studio (Bambu Lab H2S, P2S) and OrcaSlicer (Elegoo Centauri Carbon) profiles, which are AGPL-3.0. Keep the notice at the top of the file, and consider that licence when you choose one for the repo.
-- `slicer/vendor/clipper.js` is Clipper 6.4.2 (Angus Johnson, Boost Software License). Keep its header if you redistribute it.
 - `brain-matrix/manifold.js` and `manifold.wasm` are a WebAssembly build of the Manifold geometry library, which is Apache-2.0. Keep its notice with the files if you redistribute them.
 - Fonts (IBM Plex, Inter, JetBrains Mono, Schibsted Grotesk) load from Google Fonts.
 
