@@ -40,7 +40,7 @@
   const colourOf = i => state.partColours[partKey(i)] || (groupFor(i) || {}).colour || catColour(pack.parts[i].cat);
   const labelOf = i => (groupFor(i) || {}).name || Palette.label[pack.parts[i].cat] || pack.parts[i].cat;
   const save = () => store.set(state);
-  const status = (text, tone) => { const s = $('#status'); s.textContent = text; s.className = tone || ''; s.hidden = !text; };
+  const status = (text, tone) => { const s = $('#status'); s.textContent = text; s.className = tone || ''; s.hidden = true; window.APConsole.log(text || 'Ready', tone); };
   const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
 
   /* ---------- library ---------- */

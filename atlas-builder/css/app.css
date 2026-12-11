@@ -20,7 +20,7 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--fg); font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-.app { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+.app { height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
 h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
 h1 b { color: var(--accent); }
@@ -113,3 +113,17 @@ button.on, button[aria-pressed=true].grow, #magPlace[aria-pressed=true] { border
 .field select#pathSelect { flex: 1; min-width: 0; }
 select option { background: var(--panel); color: var(--fg); }
 h3 { font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
+
+/* Activity console: always visible at the bottom */
+#console { background: var(--panel); border-top: 1px solid var(--line); position: relative; z-index: 5; }
+#console .cbar { display: flex; align-items: center; gap: 8px; padding: 5px 12px; min-height: 32px; }
+#cline { font: 12px ui-monospace, Menlo, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#cline.bad, .crow.bad { color: var(--accent); } #cline.warn, .crow.warn { color: #e6a33d; }
+.cdot { width: 8px; height: 8px; border-radius: 50%; background: var(--mute); flex: none; }
+.cdot.busy { background: var(--blue, #3b82ff); animation: cpulse 1s ease-in-out infinite; }
+.cdot.bad { background: var(--accent); } .cdot.warn { background: #e6a33d; }
+@keyframes cpulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .cdot.busy { animation: none; } }
+#clog { max-height: 30vh; overflow: auto; border-top: 1px solid var(--line); padding: 6px 12px; font: 12px ui-monospace, Menlo, Consolas, monospace; }
+.crow { display: flex; gap: 10px; padding: 1px 0; } .crow time { color: var(--mute); flex: none; }
+@media (max-width: 920px) { #console { position: sticky; bottom: 0; } }

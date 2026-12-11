@@ -188,14 +188,14 @@
       cutOption.disabled = !(state.cuts[activeCut] && !state.cuts[activeCut].series);
       if (cutOption.disabled && $('#serDir').value === 'cut') $('#serDir').value = 'flat';
       const n = base && seriesNormal(), thick = parseFloat($('#serThick').value);
-      const planes = n && thick >= 1 ? seriesPlanes(n, thick) : [];
+      const planes = n && thick >= 10 ? seriesPlanes(n, thick) : [];
       $('#serNote').textContent = !base ? 'Press Build solid first, or Add slice series and it will build.' : planes.length ? `${planes.length + 1} slices of ${thick} mm, the last one holds what is left over.` : 'The model is thinner than one slice.';
       $('#serAdd').disabled = !!base && !planes.length;
     }
     function addSeries() {
       if (!base) { app.needSolid(true).then(ok => { if (ok) addSeries(); }); return; }
       const n = seriesNormal(), thick = parseFloat($('#serThick').value);
-      if (!n || !(thick >= 1)) { failed = 'Pick a direction and a thickness of at least 1 mm.'; render(); return; }
+      if (!n || !(thick >= 10)) { failed = 'Pick a direction and a thickness of at least 10 mm.'; render(); return; }
       const planes = seriesPlanes(n, thick);
       if (!planes.length) { failed = 'The model is thinner than one slice.'; render(); return; }
       if (state.cuts.length + planes.length > MAX_CUTS) { failed = `That would make more than ${MAX_CUTS} cuts in total. Use thicker slices or delete some cuts.`; render(); return; }
@@ -262,6 +262,7 @@
       $('#magClearAll').hidden = !state.magnets.length;
       $('#toolStatus').textContent = failed || (busy ? 'Cutting…' : placing ? 'Click a cut face or any surface. Spread the pieces to reach cut faces.' : !base && active() ? 'Press Build solid to apply these.' : state.cuts.some(c => c.series) && +$('#explode').value === 0 ? 'Slices sit flush together. Drag Spread pieces to separate them.' : '');
       $('#toolStatus').className = failed ? 'bad' : 'note';
+      if ($('#toolStatus').textContent) window.APConsole.log($('#toolStatus').textContent, failed ? 'bad' : '');
       showPlane(); showMarks();
     }
 
