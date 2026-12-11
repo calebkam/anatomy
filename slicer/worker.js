@@ -1,5 +1,5 @@
 /* Runs the slicer off the main thread so the page stays responsive. */
-importScripts('vendor/clipper.js?v=0.1.4b', 'printers.js?v=0.1.4b', 'engine.js?v=0.1.4b');
+importScripts('vendor/clipper.js?v=0.2.0', 'printers.js?v=0.2.0', 'engine.js?v=0.2.0');
 self.onmessage = function (e) {
   try {
     var plan = self.Slicer.slice(e.data.tris, e.data.settings, function (p, label) { self.postMessage({ progress: p, label: label }); });

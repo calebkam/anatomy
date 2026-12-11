@@ -238,7 +238,7 @@ $('#slice').addEventListener('click', function () {
   function finish(p) { plan = p; plan.stale = false; setBusy(false); showStats(); buildPreview(); $('#export').disabled = false; $('#tab-prev').disabled = false; setMode(true); }
   function fail(m) { setBusy(false); $('#status').textContent = 'Could not slice: ' + m; note('Could not slice: ' + m, true); }
   try {
-    worker = new Worker('worker.js?v=0.1.4b');
+    worker = new Worker('worker.js?v=0.2.0');
     worker.onmessage = function (e) { var d = e.data; if (d.progress != null) progress(d.progress, d.label); else if (d.error) { fail(d.error); worker.terminate(); } else if (d.done) { finish(d.plan); worker.terminate(); } };
     worker.onerror = function () { worker.terminate(); runInline(); };
     worker.postMessage({ tris: tris, settings: settings });

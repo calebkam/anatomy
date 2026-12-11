@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DICOM to 3D</title>
+<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg?v=0.2.0">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Turn CT and MRI scans into printable 3D models in the browser. Files stay on this device.">
+<script src="../shared/theme.js?v=0.2.0"></script>
+<script src="../shared/versions.js?v=0.2.0"></script>
+<style>
+/* layout: header, then a numbered workflow rail beside a viewer (3D above, three slice planes below) */
+:root{--bg:#000000;--panel:#0C0C0F;--ink:#F4F4F6;--mute:#9C9CA8;--line:#27272F;--red:#E5322D;--blue:#3B82FF;--screen:#07080b;--screenink:#e8eaf0;--warn:#f0b64a;color-scheme:dark}
+:root[data-theme="light"]{--bg:#F5F6FA;--panel:#ffffff;--ink:#0A0A0D;--mute:#5A5D6B;--line:#D9DBE4;--red:#C8201B;--blue:#1F5FD6;--warn:#8a5a00;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{border-bottom:2px solid var(--red);padding:12px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));display:flex;gap:6px 16px;align-items:baseline;flex-wrap:wrap}
+h1{font-size:19px;margin:0;letter-spacing:-.01em}
+header span{color:var(--mute)}
+header{align-items:center}
+main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px;padding:14px max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px))}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px;min-width:0}
+h2{font-size:14px;margin:0 0 9px;display:flex;gap:8px;align-items:center}
+h2 b{width:20px;height:20px;border-radius:50%;background:var(--blue);color:#fff;font-size:12px;display:grid;place-items:center}
+section.off{opacity:.5;pointer-events:none}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;max-width:100%}
+button:hover{border-color:var(--blue)}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:600;width:100%;padding:10px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:14px;text-align:center}
+.drop.over{border-color:var(--red)}
+.drop p{margin:0 0 8px}
+.note{color:var(--mute);font-size:12px;margin:8px 0 0}
+.warn{color:var(--warn);font-size:12px;margin:6px 0 0}
+#series{max-height:260px;overflow:auto;margin-top:8px;display:grid;gap:5px}
+.ser{display:flex;gap:8px;align-items:center;text-align:left;width:100%;padding:5px}
+.ser canvas{width:46px;height:46px;border-radius:4px;background:#000;flex:none}
+.ser span{min-width:0;overflow-wrap:anywhere}
+.ser small{display:block;color:var(--mute)}
+.ser[aria-pressed="true"],.chip[aria-pressed="true"]{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+label.f{display:grid;grid-template-columns:104px minmax(0,1fr) 54px;gap:8px;align-items:center;margin:6px 0}
+label.f output{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px}
+input[type=range]{width:100%;accent-color:var(--red);margin:0}
+label.c{display:flex;gap:7px;align-items:flex-start;margin:7px 0}
+input[type=checkbox]{accent-color:var(--blue)}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--blue)}
+#hist{width:100%;height:52px;display:block;margin-top:8px;border-bottom:1px solid var(--line)}
+.part{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:7px;align-items:center;margin:6px 0}
+.part input[type=color]{width:30px;height:26px;padding:0;border:1px solid var(--line);background:none}
+.part small{display:block;color:var(--mute);font-variant-numeric:tabular-nums}
+.part button{padding:2px 8px}
+.viewer{min-width:0}
+.screen{position:relative;background:var(--screen);color:var(--screenink);border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+#three{height:min(58vh,560px);min-height:300px;touch-action:none}
+#three canvas{display:block;width:100%!important;height:100%!important}
+.screen .tag{position:absolute;left:8px;top:6px;font-size:12px;pointer-events:none;text-shadow:0 0 3px #000}
+.views{position:absolute;right:8px;top:6px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:80%}
+.views button{background:#161922;color:#e8eaf0;border-color:#333846;padding:2px 8px;font-size:12px}
+#empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;pointer-events:none;color:#9aa1b1}
+#busy{position:absolute;left:0;right:0;bottom:0;padding:8px 12px;background:#000c}
+#busy i{display:block;height:4px;background:#e5334d;width:0;margin-top:5px}
+#planes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+@media (max-width:620px){#planes{grid-template-columns:minmax(0,1fr)}}
+.plane .screen{aspect-ratio:1;display:grid;place-items:center}
+.plane canvas{max-width:100%;max-height:100%;touch-action:none;cursor:crosshair}
+.plane .side{position:absolute;font-size:11px;color:#8fb0ff;pointer-events:none}
+.plane input{margin-top:5px}
+.bar{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.bar label{display:flex;gap:6px;align-items:center}
+.bar input[type=range]{width:110px}
+#msg{margin:0 0 10px;padding:8px 12px;border:1px solid var(--red);border-radius:6px;background:var(--panel)}
+footer{padding:0 max(16px,env(safe-area-inset-right,0px)) 20px max(16px,env(safe-area-inset-left,0px));color:var(--mute);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>DICOM to 3D</h1>
+  <span>CT and MRI scans to printable models. Files stay on this device.</span>
+</header>
+<main>
+  <div>
+    <section id="s1">
+      <h2><b>1</b>Open a scan</h2>
+      <div class="drop" id="drop">
+        <p>Drop a scan folder, DICOM files or a .zip here</p>
+        <div class="row" style="justify-content:center">
+          <button id="pickFolder">Choose folder</button>
+          <button id="pickFiles">Choose files or zip</button>
+        </div>
+      </div>
+      <input type="file" id="inFolder" webkitdirectory multiple hidden>
+      <input type="file" id="inFiles" multiple hidden>
+      <div class="row" style="margin-top:8px">
+        <button id="practice">Try the practice scan</button>
+        <label class="row">Detail
+          <select id="detail">
+            <option value="12000000">Fast</option>
+            <option value="40000000" selected>Standard</option>
+            <option value="90000000">High (needs more memory)</option>
+          </select></label>
+      </div>
+      <div id="series"></div>
+      <div id="scanInfo" class="note"></div>
+      <div id="scanWarn" class="warn"></div>
+    </section>
+
+    <section id="s2" class="off">
+      <h2><b>2</b>Choose the tissue</h2>
+      <div class="row" id="presets"></div>
+      <p class="note" id="presetNote"></p>
+      <canvas id="hist" width="600" height="104" aria-label="Intensity histogram with the selected range marked"></canvas>
+      <label class="f">From<input type="range" id="lo"><output id="loOut"></output></label>
+      <label class="f">To<input type="range" id="hi"><output id="hiOut"></output></label>
+      <label class="f">Keep<select id="keep" style="grid-column:2/4">
+        <option value="largest">Largest piece only</option>
+        <option value="seed">Only the piece at the crosshair</option>
+        <option value="all">All pieces above a minimum size</option></select></label>
+      <details id="trim"><summary>Trim the scan (remove table, neck, etc.)</summary>
+        <div id="cropRows"></div>
+        <button id="cropReset">Reset trim</button>
+      </details>
+      <details><summary>Fine tuning</summary>
+        <label class="f">Separate<input type="range" id="separate" min="0" max="6" value="0"><output id="separateOut"></output></label>
+        <label class="f">Smoothing<input type="range" id="smooth" min="0" max="20" value="6"><output id="smoothOut"></output></label>
+        <label class="f">Small pieces<input type="range" id="minPiece" min="10" max="3000" step="10" value="200"><output id="minPieceOut"></output></label>
+        <label class="f">Fill inside<select id="fill" style="grid-column:2/4">
+          <option value="none">Leave as scanned</option>
+          <option value="all">Fill sealed cavities</option>
+          <option value="slice">Make solid, slice by slice</option></select></label>
+        <label class="f">Triangles<select id="maxTris" style="grid-column:2/4">
+          <option value="150000">Light (150k)</option>
+          <option value="400000" selected>Standard (400k)</option>
+          <option value="1200000">Fine (1.2 million)</option></select></label>
+        <label class="c"><input type="checkbox" id="insideOnly">Ignore air outside the body</label>
+        <label class="c"><input type="checkbox" id="noOverlap" checked>Cut earlier parts out of this one (keeps colours apart)</label>
+      </details>
+    </section>
+
+    <section id="s3" class="off">
+      <h2><b>3</b>Make the 3D model</h2>
+      <button class="primary" id="make">Add this tissue as a part</button>
+      <div id="parts"></div>
+      <p class="warn" id="amsWarn" hidden>More than 4 colours. One AMS prints up to 4 per object.</p>
+    </section>
+
+    <section id="s4" class="off">
+      <h2><b>4</b>Download</h2>
+      <label class="f">Scale<input type="range" id="scale" min="10" max="200" step="5" value="100"><output id="scaleOut"></output></label>
+      <p class="note" id="sizeInfo"></p>
+      <div class="row">
+        <button id="dlStl">STL</button>
+        <button id="dl3mf">Colour 3MF</button>
+      </div>
+      <p class="note" id="dlNote"></p>
+    </section>
+  </div>
+
+  <div class="viewer">
+    <div id="msg" role="alert" hidden></div>
+    <div class="screen" id="three">
+      <div class="tag">3D model</div>
+      <div class="views">
+        <button data-view="front">Front</button><button data-view="back">Back</button><button data-view="left">Left side</button><button data-view="top">Top</button>
+      </div>
+      <div id="empty">Open a scan, choose a tissue, then add it as a part.<br>Drag to rotate, scroll to zoom, right-drag to move.</div>
+      <div id="busy" hidden><span id="busyText"></span><i id="busyBar"></i></div>
+    </div>
+    <div id="planes"></div>
+    <div class="bar">
+      <label>Brightness<input type="range" id="level" min="0" max="1000"></label>
+      <label>Contrast<input type="range" id="window" min="1" max="1000"></label>
+      <label><input type="checkbox" id="overlay" checked>Highlight selection</label>
+      <span class="note" id="probe" style="margin:0">Click a slice to place the crosshair.</span>
+    </div>
+  </div>
+</main>
+<footer>For teaching and model making. Not a medical device and not for diagnosis or surgical planning. A head or face model can identify a person, so only use scans you are allowed to use. Includes three.js, dicom-parser, fflate, meshoptimizer (MIT), OpenJPEG (BSD) and CharLS (BSD).</footer>
+<script src="../shared/vendor/three.min.js?v=0.2.0"></script>
+<script src="vendor/fflate.js?v=0.2.0"></script>
+<script src="app.js?v=0.2.0"></script>
+<script src="../shared/nav.js?v=0.2.0"></script>
+</body>
+</html>
