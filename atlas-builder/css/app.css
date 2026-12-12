@@ -127,3 +127,6 @@ h3 { font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
 #clog { max-height: 30vh; overflow: auto; border-top: 1px solid var(--line); padding: 6px 12px; font: 12px ui-monospace, Menlo, Consolas, monospace; }
 .crow { display: flex; gap: 10px; padding: 1px 0; } .crow time { color: var(--mute); flex: none; }
 @media (max-width: 920px) { #console { position: sticky; bottom: 0; } }
+
+button.fit { width: 100%; margin: 4px 0 8px; padding: 8px 10px; }
+#fitBox { margin-top: 8px; }

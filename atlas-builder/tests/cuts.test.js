@@ -98,3 +98,23 @@ test('automatic pockets reach every cut of a series, not just the first ones', a
   assert.ok(per.every(n => n >= 1), JSON.stringify(per));
   assert.ok(per.every(n => n <= 2), JSON.stringify(per));
 });
+
+/* loose bits */
+function cube(x, s) { // closed cube of side s at x, as {v, f}
+  const v = [], f = [];
+  for (const z of [0, s]) for (const y of [0, s]) for (const xx of [0, s]) v.push(x + xx, y, z);
+  [[0,2,1],[1,2,3],[4,5,6],[5,7,6],[0,1,4],[1,5,4],[2,6,3],[3,6,7],[0,4,2],[2,4,6],[1,3,5],[3,7,5]].forEach(t => f.push(...t));
+  return { v: new Float32Array(v), f: new Uint32Array(f) };
+}
+test('trim deletes lumps that are small next to the largest and keeps the rest', () => {
+  const Cuts = require('../js/cuts.js');
+  const parts = [Object.assign({ i: 1 }, cube(0, 20)), Object.assign({ i: 2 }, cube(100, 6)), Object.assign({ i: 3 }, cube(200, 18))];
+  assert.strictEqual(Cuts.lumps(parts), 3);
+  const r = Cuts.trim(parts, 0.2);
+  assert.strictEqual(r.dropped, 1);
+  assert.deepStrictEqual(r.parts.map(p => p.i), [1, 3]);
+  assert(Math.abs(r.volume - 216) < 1e-3);
+  assert.strictEqual(Cuts.lumps(r.parts), 2);
+  assert.strictEqual(Cuts.trim(parts, 0).dropped, 0);
+  assert.strictEqual(Cuts.trim([parts[0]], 0.9).dropped, 0, 'the only lump is never deleted');
+});

@@ -17,6 +17,8 @@
     if (!state.spec) state.spec = Object.assign({}, DEFAULT_SPEC);
     if (state.wall === undefined) state.wall = 1.2;
     if (state.autoMag === undefined) state.autoMag = false;
+    if (state.dropLoose === undefined) state.dropLoose = false;
+    if (!(state.dropPct >= 1)) state.dropPct = 20;
     let autoSig = '';
 
     const isKit = () => !!(base && base.kit);
@@ -43,7 +45,7 @@
 
     function call(op, args) {
       if (!worker) {
-        worker = new Worker('js/cut.worker.js?v=0.2.1', { type: 'module' });
+        worker = new Worker('js/cut.worker.js?v=0.2.2', { type: 'module' });
         worker.onmessage = e => {
           const w = waiting.get(e.data.id);
           if (!w) return;
@@ -83,7 +85,7 @@
       if (!active()) { result = null; busy = false; failed = ''; render(); app.changed(); return; }
       busy = true; failed = '';
       render(); app.changed();
-      timer = setTimeout(() => call('compute', { cuts: state.cuts, magnets: state.magnets, wall: state.wall })
+      timer = setTimeout(() => call('compute', { cuts: state.cuts, magnets: state.magnets, wall: state.wall, drop: state.dropLoose ? state.dropPct / 100 : 0 })
         .then(r => { if (mine !== generation) return; result = r; busy = false; render(); app.changed(); maybeAuto(); })
         .catch(err => { if (mine === generation) fail(err); }), now ? 0 : 250);
     }
@@ -101,7 +103,7 @@
         const nth = own ? (seen[p.piece] = (seen[p.piece] || 0) + 1) : 0;
         return {
           name: own ? own.name + (p.key ? ' ' + letter(nth - 1) : '') : sliced ? 'Slice ' + ([...p.key].filter(c => c === '+').length + 1) : letter(i),
-          key: p.key, piece: p.piece, flat: p.flat || (own && !p.key ? own.flat : null), bodies: p.bodies, ml: p.ml,
+          key: p.key, piece: p.piece, flat: p.flat || (own && !p.key ? own.flat : null), bodies: p.bodies, dropped: p.dropped || 0, ml: p.ml,
           parts: p.parts.map(q => ({ v: q.v, f: q.f, colour: base[q.i].colour, name: base[q.i].name }))
         };
       });
@@ -259,6 +261,7 @@
       // stays enabled while cutting: leaving a number box re-cuts, and must not swallow the click
       $('#magAuto').disabled = !base || !state.cuts.length;
       $('#magAutoOn').checked = !!state.autoMag;
+      $('#dropOn').checked = !!state.dropLoose; $('#dropPct').value = state.dropPct; $('#dropPct').disabled = !state.dropLoose;
       $('#magClearAll').hidden = !state.magnets.length;
       $('#toolStatus').textContent = failed || (busy ? 'Cutting…' : placing ? 'Click a cut face or any surface. Spread the pieces to reach cut faces.' : !base && active() ? 'Press Build solid to apply these.' : state.cuts.some(c => c.series) && +$('#explode').value === 0 ? 'Slices sit flush together. Drag Spread pieces to separate them.' : '');
       $('#toolStatus').className = failed ? 'bad' : 'note';
@@ -386,6 +389,8 @@
       $('#magPlace').onclick = () => { placing = !placing; activeMag = -1; activeCut = -1; render(); };
       $('#magClearAll').onclick = () => { state.magnets = []; activeMag = -1; recompute(); };
       $('#magAuto').onclick = () => runAuto();
+      $('#dropOn').onchange = e => { state.dropLoose = e.target.checked; $('#dropPct').disabled = !state.dropLoose; app.save(); if (state.cuts.length) recompute(); };
+      $('#dropPct').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) { state.dropPct = Math.min(90, Math.max(1, v)); } e.target.value = state.dropPct; app.save(); if (state.dropLoose && state.cuts.length) recompute(); };
       $('#magAutoOn').onchange = e => { state.autoMag = e.target.checked; autoSig = ''; app.save(); if (state.autoMag) { if (result && !busy) maybeAuto(); else if (state.cuts.length && base) recompute(true); } };
     }
 

@@ -23,8 +23,8 @@
      well under a layer height and roughly halves the work for every cut. */
   const TOLERANCE = 0.08;
 
-  /* Number of separate lumps over 2 mm3, treating parts that touch as one. */
-  function lumps(meshes) {
+  /* Separate lumps of a piece, treating parts that touch (within about 1 mm) as one. Returns the lump of every vertex and each lump's volume. */
+  function analyse(meshes) {
     const total = meshes.reduce((s, m) => s + m.v.length / 3, 0);
     const parent = new Int32Array(total).map((x, i) => i);
     const find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
@@ -51,7 +51,34 @@
       }
       base += v.length / 3;
     }
-    return [...volume.values()].filter(x => x > 2).length;
+    return { find, volume };
+  }
+  /* Number of separate lumps over 2 mm3. */
+  function lumps(meshes) { return [...analyse(meshes).volume.values()].filter(x => x > 2).length; }
+
+  /* Delete the lumps of a piece that are smaller than `frac` of its largest lump: loose bits attached to nothing.
+     Returns the remaining parts, how many lumps went and how much volume (mm3) they held. */
+  function trim(meshes, frac) {
+    const { find, volume } = analyse(meshes);
+    const biggest = Math.max(0, ...volume.values());
+    const gone = new Set([...volume].filter(([, vol]) => vol < frac * biggest).map(([r]) => r));
+    if (!gone.size || !(biggest > 0)) return { parts: meshes, dropped: 0, volume: 0 };
+    let base = 0, lost = 0;
+    const parts = meshes.map(m => {
+      const keep = [], renum = new Int32Array(m.v.length / 3).fill(-1), v = [];
+      for (let t = 0; t < m.f.length; t += 3) {
+        if (gone.has(find(base + m.f[t]))) continue;
+        for (let k = 0; k < 3; k++) {
+          const x = m.f[t + k];
+          if (renum[x] < 0) { renum[x] = v.length / 3; v.push(m.v[x * 3], m.v[x * 3 + 1], m.v[x * 3 + 2]); }
+          keep.push(renum[x]);
+        }
+      }
+      base += m.v.length / 3;
+      return Object.assign({}, m, { v: new Float32Array(v), f: new Uint32Array(keep) });
+    });
+    for (const r of gone) lost += Math.max(0, volume.get(r));
+    return { parts: parts.filter(p => p.f.length), dropped: gone.size, volume: lost };
   }
 
   function create(wasm) {
@@ -155,7 +182,7 @@
       });
     }
 
-    function compute({ cuts, magnets, wall }) {
+    function compute({ cuts, magnets, wall, drop }) {
       const warnings = check(magnets, cuts, wall);
       return scope(t => {
         const holes = magnets.length ? t(Manifold.union(magnets.map(m => pocket(t, m)))) : null;
@@ -181,11 +208,13 @@
         return {
           warnings,
           pieces: pieces.map(piece => {
-            const parts = piece.parts.map(p => Object.assign({ i: p.i }, toArrays(p.m)));
+            let parts = piece.parts.map(p => Object.assign({ i: p.i }, toArrays(p.m)));
+            let ml = piece.parts.reduce((s, p) => s + p.m.volume(), 0) / 1000, dropped = 0;
+            if (drop > 0 && cuts.length) { const r = trim(parts, drop); parts = r.parts; dropped = r.dropped; ml = Math.max(0, ml - r.volume / 1000); }
             return {
-              key: piece.key, piece: piece.piece, parts,
+              key: piece.key, piece: piece.piece, parts, dropped,
               bodies: lumps(parts),
-              ml: piece.parts.reduce((s, p) => s + p.m.volume(), 0) / 1000,
+              ml,
               flat: flatFace(parts, cuts)
             };
           })
@@ -271,6 +300,6 @@
     }
     return { load, compute, auto, toManifold };
   }
-  root.Cuts = { create, basis };
+  root.Cuts = { create, basis, trim, lumps };
   if (typeof module !== 'undefined') module.exports = root.Cuts;
 })(typeof self !== 'undefined' ? self : this);
