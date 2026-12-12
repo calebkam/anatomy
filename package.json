@@ -1,6 +1,6 @@
 {
   "name": "anatomy-print",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Browser tools for anatomy teaching: Positioning Kit Generator, Brain Matrix Generator, Atlas Builder, DICOM to 3D and 3D Model Preview.",
   "scripts": {

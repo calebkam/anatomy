@@ -43,7 +43,7 @@
 
     function call(op, args) {
       if (!worker) {
-        worker = new Worker('js/cut.worker.js?v=0.2.0', { type: 'module' });
+        worker = new Worker('js/cut.worker.js?v=0.2.1', { type: 'module' });
         worker.onmessage = e => {
           const w = waiting.get(e.data.id);
           if (!w) return;

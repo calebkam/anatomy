@@ -512,6 +512,38 @@
     ]);
   }
 
-  root.Core = { rasterise, polygonise, smooth, decimate, decodePart, orient, toPrint, bounds, volume, openEdges, solidify, zip, stl, threemf };
+
+  /* ---------- colours: fit every piece in `max` filaments ---------- */
+  /* sets: one array of hex colours per piece. weight: hex -> volume. While some piece has more than `max` colours,
+     the two closest colours inside such a piece are merged, the one with less volume taking the other's colour.
+     Returns {map: hex -> final hex (only colours that changed), sets: the pieces after merging}. */
+  function mergeColours(sets, weight, max) {
+    const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+    const dist = (a, b) => { // "redmean" colour distance, close to what the eye sees
+      const p = rgb(a), q = rgb(b), r = (p[0] + q[0]) / 2, d = p.map((x, i) => x - q[i]);
+      return (2 + r / 256) * d[0] * d[0] + 4 * d[1] * d[1] + (2 + (255 - r) / 256) * d[2] * d[2];
+    };
+    const w = Object.assign({}, weight), map = {};
+    let cur = sets.map(s => [...new Set(s)]);
+    for (let guard = 0; guard < 500; guard++) {
+      let best = null;
+      for (const s of cur) {
+        if (s.length <= max) continue;
+        for (let i = 0; i < s.length; i++) for (let j = i + 1; j < s.length; j++) {
+          const d = dist(s[i], s[j]);
+          if (!best || d < best.d - 1e-9 || (Math.abs(d - best.d) <= 1e-9 && (w[s[i]] || 0) + (w[s[j]] || 0) < best.w)) best = { d, w: (w[s[i]] || 0) + (w[s[j]] || 0), a: s[i], b: s[j] };
+        }
+      }
+      if (!best) break;
+      const keep = (w[best.a] || 0) >= (w[best.b] || 0) ? best.a : best.b, drop = keep === best.a ? best.b : best.a;
+      w[keep] = (w[keep] || 0) + (w[drop] || 0);
+      for (const k of Object.keys(map)) if (map[k] === drop) map[k] = keep;
+      map[drop] = keep;
+      cur = cur.map(s => [...new Set(s.map(h => h === drop ? keep : h))]);
+    }
+    return { map, sets: cur };
+  }
+
+  root.Core = { mergeColours, rasterise, polygonise, smooth, decimate, decodePart, orient, toPrint, bounds, volume, openEdges, solidify, zip, stl, threemf };
   if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof self !== 'undefined' ? self : this);

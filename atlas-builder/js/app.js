@@ -180,6 +180,19 @@
     viewer.paint(colourOf, picked);
     renderPicked();
   }
+  /* Merge the closest colours inside crowded pieces until each piece needs at most 4 filaments, then rebuild. */
+  function reduceColours(pieces, ids) {
+    const weight = {};
+    for (const p of pieces) for (const q of p.parts) weight[q.colour] = (weight[q.colour] || 0) + Math.abs(Core.volume(q.v, q.f));
+    const { map } = Core.mergeColours(pieces.map(p => p.parts.map(q => q.colour)), weight, 4);
+    const moved = Object.keys(map);
+    if (!moved.length) return;
+    ids.forEach(i => { const to = map[colourOf(i)]; if (to) state.partColours[partKey(i)] = to; });
+    recolour();
+    const done = new Promise(resolve => buildWaiters.push(resolve));
+    build();
+    done.then(() => window.APConsole.log(`Merged ${moved.length} colour${moved.length > 1 ? 's' : ''} so each piece has at most 4. Rebuilt the solid; cuts kept.`));
+  }
   function renderPicked() {
     const box = $('#picked');
     const show = picked !== null && !built && set().includes(pack.parts[picked].id);
@@ -293,6 +306,18 @@
       } else if (size.some((s, a) => s > bed[a] + 0.01)) say(`Too big for ${PRINTERS[state.printer][0]} (${bed.join(' × ')} mm). Use Fit to printer or turn the model.`, 'bad');
       else say(`Fits ${PRINTERS[state.printer][0]}.`, 'good');
       const colours = new Set((built ? built.meshes.map(m => m.colour) : ids.map(colourOf))).size;
+      // a cut model is printed piece by piece, so what matters is the colours inside each piece
+      const perPiece = pieces && !built.kit ? pieces.map(p => [...new Set(p.parts.map(q => q.colour))]) : null;
+      const crowded = perPiece ? pieces.filter((p, i) => perPiece[i].length > 4) : [];
+      if (perPiece && perPiece.length > 1) {
+        const most = Math.max(...perPiece.map(s => s.length));
+        if (crowded.length) {
+          say(`${plural(crowded.length, 'piece')} with more than 4 colours (${crowded.slice(0, 5).map(p => p.name + ': ' + perPiece[pieces.indexOf(p)].length).join(', ')}${crowded.length > 5 ? ', …' : ''}). A 4-slot AMS holds 4 at a time.`, 'warn');
+          const btn = el('button', { className: 'mini', textContent: 'Reduce to 4 colours per piece' });
+          btn.onclick = () => reduceColours(pieces, ids);
+          out.push(el('p', {}, btn));
+        } else say(`${plural(colours, 'filament colour')} across the model, at most ${most} in any one piece.`, 'good');
+      } else
       if (built && built.kit) say(`${plural(colours, 'filament colour')} across the whole kit.`, 'note');
       else say(`${plural(colours, 'filament colour')}${colours > 4 ? ': more than one 4-slot AMS holds. Share colours or fuse into one.' : '.'}`, colours > 4 ? 'warn' : 'note');
       if (built && built.kit) {
@@ -376,7 +401,7 @@
           name: state.merge ? 'Fused model' : names.length > 3 ? `${names.slice(0, 3).join(', ')} and more` : names.join(' and ')
         }];
       }));
-      worker = new Worker('js/solid.worker.js?v=0.2.0');
+      worker = new Worker('js/solid.worker.js?v=0.2.1');
       renderChecks();
       $('#progress').hidden = false; $('#progress').value = 0;
       const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 9e6 : 18e6;
@@ -426,7 +451,7 @@
       // same inputs as last time: keep the magnets as the user left them
       const sig = JSON.stringify([organ.key, state.pack, set().slice().sort(), state.scale, state.rot, state.thicken, state.kit.split, spec, count, state.wall, pathEntries(organ)]);
       const kept = sig === state.kit.sig && state.magnets.some(m => m.kind === 'joint');
-      worker = new Worker('js/kit.worker.js?v=0.2.0');
+      worker = new Worker('js/kit.worker.js?v=0.2.1');
       renderChecks();
       $('#progress').hidden = false; $('#progress').value = 0;
       const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 8e6 : 14e6;
