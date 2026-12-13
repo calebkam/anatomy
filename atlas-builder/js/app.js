@@ -407,7 +407,7 @@
           name: state.merge ? 'Fused model' : names.length > 3 ? `${names.slice(0, 3).join(', ')} and more` : names.join(' and ')
         }];
       }));
-      worker = new Worker('js/solid.worker.js?v=0.2.2');
+      worker = new Worker('js/solid.worker.js?v=0.2.3');
       renderChecks();
       $('#progress').hidden = false; $('#progress').value = 0;
       const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 9e6 : 18e6;
@@ -457,7 +457,7 @@
       // same inputs as last time: keep the magnets as the user left them
       const sig = JSON.stringify([organ.key, state.pack, set().slice().sort(), state.scale, state.rot, state.thicken, state.kit.split, spec, count, state.wall, pathEntries(organ)]);
       const kept = sig === state.kit.sig && state.magnets.some(m => m.kind === 'joint');
-      worker = new Worker('js/kit.worker.js?v=0.2.2');
+      worker = new Worker('js/kit.worker.js?v=0.2.3');
       renderChecks();
       $('#progress').hidden = false; $('#progress').value = 0;
       const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 8e6 : 14e6;
@@ -601,10 +601,12 @@
     else if (built && state.merge) ids.forEach(i => add(built.meshes[0].colour, 'All structures fused into one', pack.parts[i].name));
     else ids.forEach(i => add(colourOf(i), labelOf(i), pack.parts[i].name));
     const cell = s => '"' + String(s).replace(/"/g, '""') + '"';
-    const rows = [['Colour', 'Hex code', 'RGB', 'Used for', built && built.kit ? 'Pieces that use it' : 'Structures', 'Count']];
+    const engraved = built && !built.kit && state.engrave;   // number engraved on cut faces when a name does not fit
+    const numberOf = hex => built.meshes.map((m, i) => m.colour.toLowerCase() === hex ? i + 1 : 0).filter(Boolean).join('; ');
+    const rows = [['Colour', 'Hex code', 'RGB', 'Used for', built && built.kit ? 'Pieces that use it' : 'Structures', 'Count'].concat(engraved ? ['Engraved number'] : [])];
     [...by.values()].sort((a, b) => b.items.size - a.items.size).forEach(e => rows.push([
       ColourNames.nameOf(e.hex), e.hex.toUpperCase(), [1, 3, 5].map(k => parseInt(e.hex.slice(k, k + 2), 16)).join(' '),
-      [...e.uses].join('; '), [...e.items].join('; '), e.items.size]));
+      [...e.uses].join('; '), [...e.items].join('; '), e.items.size].concat(engraved ? [numberOf(e.hex)] : [])));
     const csv = '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
     try {
       const file = await deliver('anatomy-colour-key.csv', new TextEncoder().encode(csv));
@@ -692,6 +694,8 @@
     state.autoMag = !!r.autoMag;
     state.dropLoose = !!r.dropLoose;
     state.dropPct = num(r.dropPct, 1, 90, 20);
+    state.engrave = !!r.engrave;
+    state.engraveH = num(r.engraveH, 3, 12, 4);
     state.boneExplode = num(r.boneExplode, 0, 100, 0);
     state.layflat = r.layflat !== false;
     state.schemes = (Array.isArray(r.schemes) ? r.schemes : []).filter(x => x === 'each' || Schemes.list.some(s => s.id === x));
@@ -778,6 +782,7 @@
     $('#xcolour').onclick = () => exportModel('colour');
     $('#xpart').onclick = () => exportModel('structure');
     $('#xkey').onclick = exportKey;
+    $('#opacity').oninput = e => { viewer.opacity(e.target.value / 100); $('#opacityOut').textContent = e.target.value + '%'; };
     $('#refit').onclick = () => viewer.frame(size[0] ? size : [200, 200, 100]);
     const box = $('#picked');
     box.querySelector('input').oninput = e => { state.partColours[partKey(picked)] = e.target.value; recolour(); };

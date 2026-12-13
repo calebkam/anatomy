@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Anatomy Print Changelog and References</title>
-<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg?v=0.2.2">
+<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg?v=0.2.3">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.2.2"></script>
-<script src="../shared/versions.js?v=0.2.2"></script>
+<script src="../shared/theme.js?v=0.2.3"></script>
+<script src="../shared/versions.js?v=0.2.3"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -90,6 +90,9 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first. One list for the whole site: rel = [version, date, [[tool, text], ...]] */
 const SITE = 'Site', AB = 'Atlas Builder', PK = 'Positioning Kit Generator', BM = 'Brain Matrix Generator', DC = 'DICOM to 3D', PV = '3D Model Preview', SL = 'Layerline Slicer';
 const REL = [
+  ['0.2.3', '2026-12-13', [
+    [AB, 'New See-through slider under the 3D view: makes the model transparent in the view only, to see inside an organ while placing cuts. It does not change the model or any export.'],
+    [AB, 'New Engraved labels option: sinks each major part\'s name 0.6 mm into its own cut face (readable from outside the piece), or a number when the name does not fit. Numbers are listed in the Colour key CSV. Small parts are skipped.']]],
   ['0.2.2', '2026-12-12', [
     [AB, 'Merge to max 4 colours per print object is now a large red button in the cut panel (and in Checks), and works on an uncut model too.'],
     [AB, 'New option Delete loose minor bits after cutting: removes bits of a piece that are not attached to anything else, smaller than a chosen share of the piece\'s largest part (20% by default).']]],

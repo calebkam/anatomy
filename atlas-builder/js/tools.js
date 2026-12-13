@@ -19,6 +19,8 @@
     if (state.autoMag === undefined) state.autoMag = false;
     if (state.dropLoose === undefined) state.dropLoose = false;
     if (!(state.dropPct >= 1)) state.dropPct = 20;
+    if (state.engrave === undefined) state.engrave = false;
+    if (!(state.engraveH >= 3)) state.engraveH = 4;
     let autoSig = '';
 
     const isKit = () => !!(base && base.kit);
@@ -45,7 +47,7 @@
 
     function call(op, args) {
       if (!worker) {
-        worker = new Worker('js/cut.worker.js?v=0.2.2', { type: 'module' });
+        worker = new Worker('js/cut.worker.js?v=0.2.3', { type: 'module' });
         worker.onmessage = e => {
           const w = waiting.get(e.data.id);
           if (!w) return;
@@ -85,7 +87,7 @@
       if (!active()) { result = null; busy = false; failed = ''; render(); app.changed(); return; }
       busy = true; failed = '';
       render(); app.changed();
-      timer = setTimeout(() => call('compute', { cuts: state.cuts, magnets: state.magnets, wall: state.wall, drop: state.dropLoose ? state.dropPct / 100 : 0 })
+      timer = setTimeout(() => call('compute', { cuts: state.cuts, magnets: state.magnets, wall: state.wall, drop: state.dropLoose ? state.dropPct / 100 : 0, engrave: state.engrave && !isKit() ? { h: state.engraveH, labels: base.map((m, i) => ({ name: m.name || '', num: i + 1 })) } : null })
         .then(r => { if (mine !== generation) return; result = r; busy = false; render(); app.changed(); maybeAuto(); })
         .catch(err => { if (mine === generation) fail(err); }), now ? 0 : 250);
     }
@@ -261,6 +263,7 @@
       // stays enabled while cutting: leaving a number box re-cuts, and must not swallow the click
       $('#magAuto').disabled = !base || !state.cuts.length;
       $('#magAutoOn').checked = !!state.autoMag;
+      $('#engOn').checked = !!state.engrave; $('#engH').value = state.engraveH; $('#engH').disabled = !state.engrave;
       $('#dropOn').checked = !!state.dropLoose; $('#dropPct').value = state.dropPct; $('#dropPct').disabled = !state.dropLoose;
       $('#magClearAll').hidden = !state.magnets.length;
       $('#toolStatus').textContent = failed || (busy ? 'Cutting…' : placing ? 'Click a cut face or any surface. Spread the pieces to reach cut faces.' : !base && active() ? 'Press Build solid to apply these.' : state.cuts.some(c => c.series) && +$('#explode').value === 0 ? 'Slices sit flush together. Drag Spread pieces to separate them.' : '');
@@ -389,6 +392,8 @@
       $('#magPlace').onclick = () => { placing = !placing; activeMag = -1; activeCut = -1; render(); };
       $('#magClearAll').onclick = () => { state.magnets = []; activeMag = -1; recompute(); };
       $('#magAuto').onclick = () => runAuto();
+      $('#engOn').onchange = e => { state.engrave = e.target.checked; $('#engH').disabled = !state.engrave; app.save(); if (state.cuts.length) recompute(); };
+      $('#engH').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) state.engraveH = Math.min(12, Math.max(3, v)); e.target.value = state.engraveH; app.save(); if (state.engrave && state.cuts.length) recompute(); };
       $('#dropOn').onchange = e => { state.dropLoose = e.target.checked; $('#dropPct').disabled = !state.dropLoose; app.save(); if (state.cuts.length) recompute(); };
       $('#dropPct').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) { state.dropPct = Math.min(90, Math.max(1, v)); } e.target.value = state.dropPct; app.save(); if (state.dropLoose && state.cuts.length) recompute(); };
       $('#magAutoOn').onchange = e => { state.autoMag = e.target.checked; autoSig = ''; app.save(); if (state.autoMag) { if (result && !busy) maybeAuto(); else if (state.cuts.length && base) recompute(true); } };

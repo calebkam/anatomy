@@ -130,3 +130,7 @@ h3 { font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
 
 button.fit { width: 100%; margin: 4px 0 8px; padding: 8px 10px; }
 #fitBox { margin-top: 8px; }
+
+.seethrough { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.seethrough input[type=range] { width: 120px; }
+.seethrough output { min-width: 3.2em; font-variant-numeric: tabular-nums; color: var(--mute); }

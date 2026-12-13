@@ -78,7 +78,16 @@
         child.material.dispose();
       }
     }
+    /* See-through view, for looking inside while placing cuts. Display only: exports are never affected. */
+    let alpha = 1;
+    function fade(m) {
+      m.material.transparent = alpha < 1;
+      m.material.opacity = alpha;
+      m.material.depthWrite = alpha >= 1;
+      m.material.needsUpdate = true;
+    }
     return {
+      opacity(a) { alpha = Math.min(1, Math.max(0.05, a)); model.children.forEach(fade); draw(); },
       /* items: [{id, v, f, colour, offset?, flat?}] */
       show(items) {
         clear(model);
@@ -90,6 +99,7 @@
           const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: it.colour, roughness: 0.62, metalness: 0.02, side: THREE.DoubleSide, flatShading: !!it.flat }));
           if (it.offset) m.position.set(...it.offset);
           m.userData.id = it.id;
+          fade(m);
           model.add(m);
         }
         draw();
