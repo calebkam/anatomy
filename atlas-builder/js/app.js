@@ -296,6 +296,7 @@
       if (pieces) {
         const plate = arrange(pieces);
         if (built.kit) say(`${plural(pieces.length, 'piece')} in the kit.`);
+        else if (!state.cuts.length && !state.magnets.some(m => m.kind !== 'joint')) say(`${plural(tools.labels.length, 'structure')} numbered on the outside. The key is in the Colour key file.`, tools.labels.length ? 'good' : 'warn');
         else say(`${plural(pieces.length, 'piece')} after cutting, ${pieces.length > 8 ? `totalling ${pieces.reduce((t, p) => t + p.ml, 0).toFixed(0)} mL` : 'about ' + pieces.map(p => `${p.name}: ${p.ml.toFixed(0)} mL`).join(', ')}.`);
         if (plate.tall.length) say(`Piece ${plate.tall.join(', ')} is larger than the ${PRINTERS[state.printer][0]} build volume. Add a cut or reduce the scale.`, 'bad');
         else if (built.kit) say(`Export makes ${plural(plate.plates, 'plate')}, one 3MF each, with at most 4 colours per plate.`, 'good');
@@ -407,7 +408,7 @@
           name: state.merge ? 'Fused model' : names.length > 3 ? `${names.slice(0, 3).join(', ')} and more` : names.join(' and ')
         }];
       }));
-      worker = new Worker('js/solid.worker.js?v=0.2.3');
+      worker = new Worker('js/solid.worker.js?v=0.2.4');
       renderChecks();
       $('#progress').hidden = false; $('#progress').value = 0;
       const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 9e6 : 18e6;
@@ -426,7 +427,14 @@
         for (const m of meshes) for (let i = 2; i < m.v.length; i += 3) m.v[i] -= lo[2];
         picked = null;
         status('Showing the printable solid');
-        tools.setBase(meshes);
+        // each structure as it sits in the solid, so numbers can go on its outside
+        const slot = new Map(res.meshes.map((m, i) => [m.key, i]));
+        const parts = r.meshes.filter(m => slot.has(state.merge ? 'all' : colourOf(m.id))).map(m => {
+          const v = m.v.slice();
+          for (let i = 2; i < v.length; i += 3) v[i] -= lo[2];
+          return { id: m.id, group: slot.get(state.merge ? 'all' : colourOf(m.id)), v, f: m.f };
+        });
+        tools.setBase(meshes, null, parts);
         showSolid();
         TakeApart.render(state, pack, ids, built);
         renderSize(); renderChecks(); renderPicked();
@@ -457,7 +465,7 @@
       // same inputs as last time: keep the magnets as the user left them
       const sig = JSON.stringify([organ.key, state.pack, set().slice().sort(), state.scale, state.rot, state.thicken, state.kit.split, spec, count, state.wall, pathEntries(organ)]);
       const kept = sig === state.kit.sig && state.magnets.some(m => m.kind === 'joint');
-      worker = new Worker('js/kit.worker.js?v=0.2.3');
+      worker = new Worker('js/kit.worker.js?v=0.2.4');
       renderChecks();
       $('#progress').hidden = false; $('#progress').value = 0;
       const memory = navigator.deviceMemory && navigator.deviceMemory < 8 ? 8e6 : 14e6;
@@ -601,12 +609,19 @@
     else if (built && state.merge) ids.forEach(i => add(built.meshes[0].colour, 'All structures fused into one', pack.parts[i].name));
     else ids.forEach(i => add(colourOf(i), labelOf(i), pack.parts[i].name));
     const cell = s => '"' + String(s).replace(/"/g, '""') + '"';
-    const engraved = built && !built.kit && state.engrave;   // number engraved on cut faces when a name does not fit
-    const numberOf = hex => built.meshes.map((m, i) => m.colour.toLowerCase() === hex ? i + 1 : 0).filter(Boolean).join('; ');
-    const rows = [['Colour', 'Hex code', 'RGB', 'Used for', built && built.kit ? 'Pieces that use it' : 'Structures', 'Count'].concat(engraved ? ['Engraved number'] : [])];
+    const rows = [['Colour', 'Hex code', 'RGB', 'Used for', built && built.kit ? 'Pieces that use it' : 'Structures', 'Count']];
     [...by.values()].sort((a, b) => b.items.size - a.items.size).forEach(e => rows.push([
       ColourNames.nameOf(e.hex), e.hex.toUpperCase(), [1, 3, 5].map(k => parseInt(e.hex.slice(k, k + 2), 16)).join(' '),
-      [...e.uses].join('; '), [...e.items].join('; '), e.items.size].concat(engraved ? [numberOf(e.hex)] : [])));
+      [...e.uses].join('; '), [...e.items].join('; '), e.items.size]));
+    // the numbers sunk into the outside of the structures, and what each one is
+    const numbered = built && !built.kit && state.engrave ? tools.labels : [];
+    if (numbered.length) {
+      rows.push([], ['Engraved number', 'Structure', 'Group', 'Colour', 'Hex code']);
+      numbered.forEach(l => {
+        const hex = state.merge ? built.meshes[0].colour : colourOf(l.id);
+        rows.push([l.num, pack.parts[l.id].name, labelOf(l.id), ColourNames.nameOf(hex), hex.toUpperCase()]);
+      });
+    }
     const csv = '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
     try {
       const file = await deliver('anatomy-colour-key.csv', new TextEncoder().encode(csv));
@@ -744,6 +759,16 @@
     };
     $('#search').oninput = () => { $('#list').scrollTop = 0; renderList(); };
     $('#clear').onclick = () => { state.sets[state.pack] = []; changed(); };
+    /* every option back to its default and every optional extra off; the print set stays as it is */
+    $('#resetAll').onclick = () => {
+      applyRecipe({ pack: state.pack, sets: state.sets });
+      syncControls();
+      $('#serDir').value = 'flat'; $('#serThick').value = 15; $('#magCount').value = 2;
+      for (const [id, v] of [['#explode', 0], ['#kitExplode', 35], ['#opacity', 100]]) { const x = $(id); x.value = v; x.dispatchEvent(new Event('input', { bubbles: true })); }
+      tools.reset();
+      changed();
+      status('All options are back to their defaults.');
+    };
     $('#resetColours').onclick = () => { state.catColours = {}; state.partColours = {}; state.groupColours = {}; state.schemes = []; state.kit.colours = {}; renderList(); renderColours(); recolour(); };
     PRINTERS.forEach((p, i) => $('#printer').append(el('option', { value: i, textContent: p[0] })));
     $('#printer').onchange = e => { state.printer = +e.target.value; save(); drawBed(); renderChecks(); };

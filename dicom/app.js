@@ -7,7 +7,7 @@
   /* ---------- engine: web worker, or on the page if workers are blocked ---------- */
   var worker = null, pending = {}, seq = 0;
   try {
-    worker = new Worker('engine.js?v=0.2.3');
+    worker = new Worker('engine.js?v=0.2.4');
     worker.onmessage = function (e) {
       var m = e.data, p = pending[m.id]; if (!p) return;
       if (m.progress) return showProgress(m.progress, m.f);

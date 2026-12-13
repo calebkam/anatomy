@@ -119,29 +119,25 @@ test('trim deletes lumps that are small next to the largest and keeps the rest',
   assert.strictEqual(Cuts.trim([parts[0]], 0.9).dropped, 0, 'the only lump is never deleted');
 });
 
-test('engraved labels are cut into the cut faces, open to outside, and skipped when the part is too small', async () => {
+test('numbers are sunk into the outside of structures, keyed by structure, and skip hidden or tiny ones', async () => {
   const k = await kernel();
-  k.load([box(60, 60, 40), box(4, 4, 40)]);
-  const cuts = [{ n: [0, 0, 1], d: 20 }];
-  const plain = k.compute({ cuts, magnets: [], wall: 1.2 });
-  const labels = [{ name: 'Heart muscle', num: 1 }, { name: 'Tiny', num: 2 }];
-  const r = k.compute({ cuts, magnets: [], wall: 1.2, engrave: { h: 4, labels } });
-  assert.strictEqual(r.pieces.length, 2);
-  r.pieces.forEach(closed);
-  plain.pieces.forEach((p, i) => {
-    const lost = p.ml - r.pieces[i].ml;
-    assert.ok(lost > 0.02 && lost < 0.4, `each face loses a little: ${lost} mL`);
-  });
-  // the small part (4 x 4 mm) is below the size limit: its volume is untouched
-  const vol = (piece, idx) => piece.parts.filter(q => q.i === idx).reduce((s, q) => s + Math.abs(Core.volume(q.v, q.f)), 0);
-  r.pieces.forEach((p, i) => assert.ok(Math.abs(vol(p, 1) - vol(plain.pieces[i], 1)) < 1e-3));
-  // engraving sinks 0.6 mm: nothing of the big part is cut deeper than that below the face
-  const top = r.pieces.find(p => p.key === '+'), bottom = r.pieces.find(p => p.key === '-');
-  const zs = piece => piece.parts.filter(q => q.i === 0).flatMap(q => Array.from({ length: q.v.length / 3 }, (_, n) => q.v[n * 3 + 2]));
-  assert.ok(Math.min(...zs(top)) > 19.99 && Math.max(...zs(bottom)) < 20.01, 'faces stay at the plane');
-  // a name that is too long falls back to the number
-  const long = k.compute({ cuts, magnets: [], wall: 1.2, engrave: { h: 4, labels: [{ name: 'A very long structure name indeed', num: 7 }, null] } });
-  assert.ok(plain.pieces[0].ml - long.pieces[0].ml > 0.002 && plain.pieces[0].ml - long.pieces[0].ml < 0.02, "falls back to the short number");
+  // one colour group: a big block with a small block standing on it, and a cube inside it (hidden)
+  const big = box(60, 60, 40), vol0 = Core.volume(big.v, big.f);
+  k.load([big]);
+  const outer = box(58.5, 58.5, 39.5); outer.v = outer.v.map((x, i) => i % 3 === 2 ? x + 0.25 : x);
+  const hidden = box(10, 10, 10); hidden.v = hidden.v.map((x, i) => i % 3 === 2 ? x + 15 : x);
+  const tiny = box(2, 2, 2);
+  const r = k.label({ structs: [{ id: 'skin', group: 0, v: outer.v, f: outer.f }, { id: 'core', group: 0, v: hidden.v, f: hidden.f }, { id: 'dot', group: 0, v: tiny.v, f: tiny.f }], h: 5 });
+  assert.deepStrictEqual(r.map(x => x.id), ['skin']);
+  assert.strictEqual(r[0].num, 1);
+  const out = k.compute({ cuts: [], magnets: [], wall: 1.2 });
+  assert.strictEqual(out.pieces.length, 1);
+  out.pieces.forEach(closed);
+  const lost = vol0 / 1000 - out.pieces[0].ml;
+  assert.ok(lost > 0.002 && lost < 0.05, `a small amount is removed: ${lost} mL`);
+  k.unlabel();
+  const back = k.compute({ cuts: [], magnets: [], wall: 1.2 });
+  assert.ok(Math.abs(back.pieces[0].ml - vol0 / 1000) < 1e-6, 'unlabel restores the solid');
 });
 test('the stroke font covers capitals, digits and cleans other characters', () => {
   const Cuts = require('../js/cuts.js');

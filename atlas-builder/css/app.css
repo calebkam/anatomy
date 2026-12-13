@@ -37,6 +37,7 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .45; cursor: default; }
 button.danger { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 button.danger:hover:not(:disabled) { filter: brightness(1.12); }
+#resetAll { display: block; width: 100%; margin: 0 0 10px; letter-spacing: .04em; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 input[type=checkbox], input[type=radio] { accent-color: var(--accent); }

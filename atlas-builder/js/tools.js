@@ -9,7 +9,7 @@
   const DEFAULT_SPEC = { shape: 'round', dia: 6, w: 10, l: 5, depth: 2, clear: 0.2, turn: 0 };
 
   function create({ state, viewer, app }) {
-    let base = null, result = null, worker = null, nextId = 0, activeCut = -1, activeMag = -1;
+    let base = null, structs = null, labels = [], result = null, worker = null, nextId = 0, activeCut = -1, activeMag = -1;
     let mode = 'translate', placing = false, busy = false, timer = null, generation = 0, failed = '';
     const waiting = new Map();
     if (!state.cuts) state.cuts = [];
@@ -25,7 +25,8 @@
 
     const isKit = () => !!(base && base.kit);
     /* joint magnets belong to a take-apart kit and mean nothing without one */
-    const active = () => isKit() || state.cuts.length > 0 || state.magnets.some(m => m.kind !== 'joint');
+    const numbering = () => !!(state.engrave && structs && !isKit());
+    const active = () => isKit() || state.cuts.length > 0 || state.magnets.some(m => m.kind !== 'joint') || numbering();
     const box = () => base ? Core.bounds(base.map(m => m.v)) : null;
     const centre = b => b.lo.map((x, a) => (x + b.hi[a]) / 2);
     const normalOf = (tilt, heading) => {
@@ -47,7 +48,7 @@
 
     function call(op, args) {
       if (!worker) {
-        worker = new Worker('js/cut.worker.js?v=0.2.3', { type: 'module' });
+        worker = new Worker('js/cut.worker.js?v=0.2.4', { type: 'module' });
         worker.onmessage = e => {
           const w = waiting.get(e.data.id);
           if (!w) return;
@@ -55,6 +56,12 @@
           if (e.data.error) w.reject(new Error(e.data.error)); else w.resolve(e.data.result);
         };
         worker.onerror = () => { waiting.forEach(w => w.reject(new Error('The cutting kernel could not start'))); waiting.clear(); kill(); };
+        // a fresh engine after a failure: give it the solid (and its numbers) again before the real request
+        if (base && op !== 'load') {
+          const quiet = (o, a) => { const id = ++nextId; waiting.set(id, { resolve() {}, reject() {} }); worker.postMessage({ id, op: o, args: a }); };
+          quiet('load', base.map(m => ({ v: m.v, f: m.f, piece: m.piece })));
+          if (numbering() && op !== 'label' && op !== 'unlabel') quiet('label', { structs, h: state.engraveH });
+        }
       }
       return new Promise((resolve, reject) => {
         const id = ++nextId;
@@ -65,19 +72,44 @@
     function kill() { if (worker) worker.terminate(); worker = null; waiting.clear(); }
 
     /* A new solid (or none). Cuts and magnets are kept and applied to it. */
-    function setBase(meshes, kit) {
+    function setBase(meshes, kit, parts) {
       generation++;
       clearTimeout(timer);
       kill();
-      base = meshes; result = null; failed = ''; busy = false; placing = false; activeMag = -1;
+      base = meshes; structs = meshes && !kit ? parts || null : null; labels = []; result = null; failed = ''; busy = false; placing = false; activeMag = -1;
       if (base) {
         base.kit = kit || null;
         call('load', base.map(m => ({ v: m.v, f: m.f, piece: m.piece }))).catch(fail);
+        if (numbering()) number().catch(fail);
         if (active()) recompute(true);
       }
       render();
     }
-    function fail(err) { busy = false; failed = `Could not cut: ${err.message}.`; render(); app.changed(); }
+    /* numbers go on the outside of the structures; the key to them goes in the colour key file */
+    function number() {
+      return call('label', { structs, h: state.engraveH }).then(r => { labels = r; return r; });
+    }
+    /* switch numbering on or off, or change its size, on the solid already built */
+    function renumber() {
+      app.save();
+      if (!base) { render(); return; }
+      const mine = ++generation;
+      clearTimeout(timer);
+      busy = true; failed = ''; render(); app.changed();
+      (numbering() ? number() : (labels = [], call('unlabel')))
+        .then(() => { if (mine === generation) recompute(true); })
+        .catch(err => { if (mine === generation) fail(err); });
+    }
+    function fail(err) {
+      busy = false;
+      // after a memory failure the engine is unusable, so drop it; the next request starts a fresh one
+      const low = /table index|out of bounds|memory|abort|unreachable|allocation/i.test(err.message);
+      if (low) kill();
+      failed = low
+        ? 'Could not cut: the cutting engine ran out of memory on this model. Cut fewer pieces at once, raise Detail size, scale the model down, or switch off Engraved numbers or magnet holes, then try again.'
+        : `Could not cut: ${err.message}.`;
+      render(); app.changed();
+    }
 
     function recompute(now) {
       clearTimeout(timer);
@@ -87,7 +119,7 @@
       if (!active()) { result = null; busy = false; failed = ''; render(); app.changed(); return; }
       busy = true; failed = '';
       render(); app.changed();
-      timer = setTimeout(() => call('compute', { cuts: state.cuts, magnets: state.magnets, wall: state.wall, drop: state.dropLoose ? state.dropPct / 100 : 0, engrave: state.engrave && !isKit() ? { h: state.engraveH, labels: base.map((m, i) => ({ name: m.name || '', num: i + 1 })) } : null })
+      timer = setTimeout(() => call('compute', { cuts: state.cuts, magnets: state.magnets, wall: state.wall, drop: state.dropLoose ? state.dropPct / 100 : 0 })
         .then(r => { if (mine !== generation) return; result = r; busy = false; render(); app.changed(); maybeAuto(); })
         .catch(err => { if (mine === generation) fail(err); }), now ? 0 : 250);
     }
@@ -104,7 +136,7 @@
         // a kit piece that has also been cut gets a letter after its name
         const nth = own ? (seen[p.piece] = (seen[p.piece] || 0) + 1) : 0;
         return {
-          name: own ? own.name + (p.key ? ' ' + letter(nth - 1) : '') : sliced ? 'Slice ' + ([...p.key].filter(c => c === '+').length + 1) : letter(i),
+          name: own ? own.name + (p.key ? ' ' + letter(nth - 1) : '') : sliced ? 'Slice ' + ([...p.key].filter(c => c === '+').length + 1) : !state.cuts.length ? 'Model' : letter(i),
           key: p.key, piece: p.piece, flat: p.flat || (own && !p.key ? own.flat : null), bodies: p.bodies, dropped: p.dropped || 0, ml: p.ml,
           parts: p.parts.map(q => ({ v: q.v, f: q.f, colour: base[q.i].colour, name: base[q.i].name }))
         };
@@ -392,8 +424,8 @@
       $('#magPlace').onclick = () => { placing = !placing; activeMag = -1; activeCut = -1; render(); };
       $('#magClearAll').onclick = () => { state.magnets = []; activeMag = -1; recompute(); };
       $('#magAuto').onclick = () => runAuto();
-      $('#engOn').onchange = e => { state.engrave = e.target.checked; $('#engH').disabled = !state.engrave; app.save(); if (state.cuts.length) recompute(); };
-      $('#engH').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) state.engraveH = Math.min(12, Math.max(3, v)); e.target.value = state.engraveH; app.save(); if (state.engrave && state.cuts.length) recompute(); };
+      $('#engOn').onchange = e => { state.engrave = e.target.checked; $('#engH').disabled = !state.engrave; renumber(); };
+      $('#engH').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) state.engraveH = Math.min(12, Math.max(3, v)); e.target.value = state.engraveH; if (state.engrave) renumber(); else app.save(); };
       $('#dropOn').onchange = e => { state.dropLoose = e.target.checked; $('#dropPct').disabled = !state.dropLoose; app.save(); if (state.cuts.length) recompute(); };
       $('#dropPct').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) { state.dropPct = Math.min(90, Math.max(1, v)); } e.target.value = state.dropPct; app.save(); if (state.dropLoose && state.cuts.length) recompute(); };
       $('#magAutoOn').onchange = e => { state.autoMag = e.target.checked; autoSig = ''; app.save(); if (state.autoMag) { if (result && !busy) maybeAuto(); else if (state.cuts.length && base) recompute(true); } };
@@ -407,7 +439,7 @@
     }
 
     wire();
-    return { setBase, pieces, offsetOf, pick, render, reset, scale, active, get busy() { return busy; }, get placing() { return placing; }, get failed() { return failed; }, get warnings() { return result ? result.warnings.filter(Boolean).length : 0; } };
+    return { setBase, get labels() { return labels; }, pieces, offsetOf, pick, render, reset, scale, active, get busy() { return busy; }, get placing() { return placing; }, get failed() { return failed; }, get warnings() { return result ? result.warnings.filter(Boolean).length : 0; } };
   }
   root.Tools = { create };
 })(this);
